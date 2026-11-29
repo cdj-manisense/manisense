@@ -332,6 +332,27 @@ select{background:var(--surface);border:1px solid var(--border2);border-radius:5
 .t-sm{font-size:.84em;}
 .t-lg{font-size:1.22em;}
 .t-xl{font-size:1.45em;}
+/* ── COLOR DEL TEXTO Y RESALTADO ──
+   Como los tamaños: clases, no estilos sueltos. El limpiador de HTML
+   quita cualquier atributo que no sea `class`, así que un
+   style="color:..." se perdería al guardar. Con clases se guarda, se
+   imprime igual y no hay forma de colar nada raro. */
+.c-navy{color:#1B2A6B;}
+.c-rojo{color:#c0392b;}
+.c-verde{color:#1a7a35;}
+.c-naranja{color:#c76a00;}
+.c-azul{color:#2457b8;}
+.c-morado{color:#6b3fa0;}
+.c-gris{color:#666;}
+.c-negro{color:#111;}
+.m-amarillo{background:#fff3a3;}
+.m-verde{background:#c9f0cf;}
+.m-azul{background:#cfe3ff;}
+.m-rosa{background:#ffd4e0;}
+.m-naranja{background:#ffe0bf;}
+.m-amarillo,.m-verde,.m-azul,.m-rosa,.m-naranja{
+  -webkit-print-color-adjust:exact;print-color-adjust:exact;
+  padding:0 .12em;border-radius:2px;}
 .f-cond{font-family:'Barlow Condensed',sans-serif;}
 .f-barlow{font-family:'Barlow',sans-serif;}
 .f-serif{font-family:Georgia,'Times New Roman',serif;}
@@ -4619,14 +4640,43 @@ const TAMANOS=[['t-60','60%'],['t-70','70%'],['t-80','80%'],['t-90','90%'],
                ['','Normal'],
                ['t-110','110%'],['t-125','125%'],['t-150','150%'],
                ['t-175','175%'],['t-200','200%'],['t-250','250%']];
+const COLORES=[['','Color normal'],['c-navy','Navy'],['c-rojo','Rojo'],['c-verde','Verde'],
+               ['c-naranja','Naranja'],['c-azul','Azul'],['c-morado','Morado'],
+               ['c-gris','Gris'],['c-negro','Negro']];
+const MARCAS=[['','Sin resaltar'],['m-amarillo','Amarillo'],['m-verde','Verde'],
+              ['m-azul','Azul'],['m-rosa','Rosa'],['m-naranja','Naranja']];
 const FMT_CLASES=(()=>{
   const o={'f-cond':1,'f-barlow':1,'f-serif':1,'f-mono':1,
            't-sm':1,'t-lg':1,'t-xl':1};   // los de la primera versión
   TAMANOS.forEach(t=>{ if(t[0]) o[t[0]]=1; });
+  COLORES.forEach(c=>{ if(c[0]) o[c[0]]=1; });
+  MARCAS.forEach(m=>{ if(m[0]) o[m[0]]=1; });
   return o;
 })();
 const FUENTES=[['','Por defecto del informe'],['f-barlow','Barlow'],['f-cond','Barlow Condensed'],
                ['f-serif','Georgia (serif)'],['f-mono','Courier']];
+
+// Los bloques de escritura guardan HTML desde que tienen formato. Lo que
+// se manda a Captación o se compara por líneas necesita el texto pelado.
+function textoPlano(v){
+  const t=String(v==null?'':v);
+  if(t.indexOf('<')<0) return t;
+  const d=document.createElement('div');
+  d.innerHTML=t.replace(/<br\s*\/?>/gi,'\n').replace(/<\/(div|p)>/gi,'\n');
+  return (d.textContent||'').replace(/\u00a0/g,' ').replace(/\n{3,}/g,'\n\n').trim();
+}
+// Quita la primera línea de un bloque con formato, respetando el resto.
+function sinPrimeraLinea(html){
+  const t=String(html==null?'':html);
+  if(t.indexOf('<')<0) return t.replace(/^.*?(\n|$)/,'');
+  const d=document.createElement('div'); d.innerHTML=t;
+  const br=d.querySelector('br');
+  if(!br) return '';
+  const r=document.createRange();
+  r.setStart(d,0); r.setEndAfter(br);
+  r.deleteContents();
+  return d.innerHTML;
+}
 
 function htmlLimpio(v){
   const txt=String(v==null?'':v);
@@ -4696,6 +4746,11 @@ function fmtBarra(){
       TAMANOS.map(t=>'<option value="'+t[0]+'">'+t[1]+'</option>').join('')+'</select>'+
     '<button data-paso="1" title="Un punto más grande">A⁺</button>'+
     '<span class="sep"></span>'+
+    '<select data-col title="Color del texto seleccionado">'+
+      COLORES.map(c=>'<option value="'+c[0]+'">'+c[1]+'</option>').join('')+'</select>'+
+    '<select data-mar title="Resaltar lo seleccionado">'+
+      MARCAS.map(m=>'<option value="'+m[0]+'">'+m[1]+'</option>').join('')+'</select>'+
+    '<span class="sep"></span>'+
     '<select data-f title="Tipo de letra de ESTE bloque">'+
       FUENTES.map(f=>'<option value="'+f[0]+'">'+f[1]+'</option>').join('')+'</select>';
   document.body.appendChild(b);
@@ -4725,6 +4780,18 @@ function fmtBarra(){
     fmtTamano(e.target.value);
     if(fmtCampo){ fmtCampo.dispatchEvent(new Event('input',{bubbles:true})); saveAll(); }
     fmtRefresca();
+  });
+  // Color y resaltado van igual que el tamaño: hay que guardar la
+  // selección antes de abrir el desplegable, porque al abrirlo se pierde.
+  [['[data-col]','c-'],['[data-mar]','m-']].forEach(([sel,pref])=>{
+    const d=b.querySelector(sel);
+    d.addEventListener('mousedown',e=>{ e.stopPropagation(); fmtGuardaSeleccion(); });
+    d.addEventListener('change',e=>{
+      fmtRecuperaSeleccion();
+      fmtClase(pref, e.target.value);
+      if(fmtCampo){ fmtCampo.dispatchEvent(new Event('input',{bubbles:true})); saveAll(); }
+      fmtRefresca();
+    });
   });
   return b;
 }
@@ -4776,18 +4843,20 @@ function fmtRecuperaSeleccion(){
 }
 // El tamaño que tiene ahora lo seleccionado, para que A⁻ y A⁺ sepan de
 // dónde partir. Se mira el span de tamaño más cercano hacia arriba.
-function fmtTamanoActual(){
+function fmtClaseActual(pref){
   const sel=window.getSelection();
   if(!sel.rangeCount) return '';
+  const re=new RegExp('^'+pref);
   let n=sel.anchorNode;
   if(n && n.nodeType===3) n=n.parentElement;
   while(n && n.closest && n!==fmtCampo){
-    const c=[...(n.classList||[])].find(x=>/^t-/.test(x));
+    const c=[...(n.classList||[])].find(x=>re.test(x));
     if(c) return c;
     n=n.parentElement;
   }
   return '';
 }
+function fmtTamanoActual(){ return fmtClaseActual('t-'); }
 // A⁻ y A⁺: un paso arriba o abajo en la escala.
 function fmtPaso(dir){
   const actual=fmtTamanoActual();
@@ -4798,23 +4867,49 @@ function fmtPaso(dir){
 }
 // El tamaño se aplica a lo seleccionado, envolviéndolo en un span con
 // clase. Antes de poner el nuevo, se quitan los que hubiera dentro.
-function fmtTamano(clase){
+// Envuelve lo seleccionado en un <span> con una clase de la familia que
+// se le pida ('t-' tamaño, 'c-' color, 'm-' resaltado), quitando antes
+// la que hubiera de esa misma familia para que no se acumulen.
+function fmtClase(pref, clase){
   const sel=window.getSelection();
   if(!sel.rangeCount || sel.isCollapsed || !fmtCampo) return;
+  const re=new RegExp('^'+pref);
   const r=sel.getRangeAt(0);
   const frag=r.cloneContents();
   const caja=document.createElement('div');
   caja.appendChild(frag);
   caja.querySelectorAll('span').forEach(sp=>{
-    const c=[...sp.classList].filter(x=>!/^t-/.test(x));
+    const c=[...sp.classList].filter(x=>!re.test(x));
     if(c.length) sp.className=c.join(' '); else sp.replaceWith(...sp.childNodes);
   });
-  const html = clase ? '<span class="'+clase+'">'+caja.innerHTML+'</span>' : caja.innerHTML;
+  // Se marca lo que se mete para poder VOLVER A SELECCIONARLO después.
+  // Sin esto, al aplicar un color la selección se perdía y había que
+  // volver a seleccionar para poner encima un resaltado o un tamaño.
+  const marca='fmt'+Math.random().toString(36).slice(2,9);
+  const html='<span'+(clase?' class="'+clase+'"':'')+' data-fmt="'+marca+'">'+caja.innerHTML+'</span>';
   document.execCommand('insertHTML',false,html);
+
+  const puesto=fmtCampo.querySelector('[data-fmt="'+marca+'"]');
+  if(puesto){
+    puesto.removeAttribute('data-fmt');
+    let ini=puesto, fin=puesto;
+    if(!clase){                      // quitar el formato: fuera el envoltorio
+      const hijos=[...puesto.childNodes];
+      if(hijos.length){ ini=hijos[0]; fin=hijos[hijos.length-1]; }
+      puesto.replaceWith(...hijos);
+      if(!hijos.length) ini=fin=null;
+    }
+    if(ini&&fin){
+      const r2=document.createRange();
+      r2.setStartBefore(ini); r2.setEndAfter(fin);
+      const sel2=window.getSelection(); sel2.removeAllRanges(); sel2.addRange(r2);
+    }
+  }
   // Si lo seleccionado estaba DENTRO de otro tamaño, acaba de quedar
   // anidado: se parte aquí mismo.
-  if(fmtCampo) fmtDesanida(fmtCampo);
+  if(pref==='t-' && fmtCampo) fmtDesanida(fmtCampo);
 }
+function fmtTamano(clase){ fmtClase('t-', clase); }
 // La fuente va al BLOQUE entero: es lo que pidió Iván — una para todo el
 // informe y, cuando haga falta, distinta en un bloque suelto.
 function fmtFuenteBloque(clase){
@@ -4849,6 +4944,10 @@ function fmtRefresca(){
     // deja el desplegable en blanco en vez de mentir.
     st.value = TAMANOS.some(t=>t[0]===actual) ? actual : '';
   }
+  const sc=b.querySelector('[data-col]');
+  if(sc){ const a=fmtClaseActual('c-'); sc.value = COLORES.some(c=>c[0]===a) ? a : ''; }
+  const sm=b.querySelector('[data-mar]');
+  if(sm){ const a=fmtClaseActual('m-'); sm.value = MARCAS.some(m=>m[0]===a) ? a : ''; }
 }
 function fmtColoca(){
   const b=fmtBarra();
@@ -5106,7 +5205,7 @@ function buildCoverClub(page,p,r){
   const caja=(titulo,clave,ph,grande)=>{
     const b=elx('div','cover-box'+(grande?' grande':''));
     b.appendChild(elx('div','kv-h',titulo));
-    const c=elx('div','cb-b'); c.appendChild(ed(r,clave,'',ph,true)); b.appendChild(c);
+    const c=elx('div','cb-b'); c.appendChild(edRico(r,clave,'',ph)); b.appendChild(c);
     return b;
   };
   right.appendChild(caja('Entrenador actual','entrenador','Nombre y desde cuándo'));
@@ -6823,8 +6922,9 @@ function sendSquadRowToCaptacion(row){
 }
 // 3) Ficha de jugador completa
 function sendPlayerReportToCaptacion(p){
-  const perfil=(p.strengths||'').split('\n').map(x=>x.replace(/^[-·•\s]+/,'').trim()).filter(Boolean).join(' · ');
-  const notas=[p.conclusion?('Conclusión: '+p.conclusion.split('\n')[0]):'', p.weaknesses?('A mejorar: '+p.weaknesses.replace(/\n/g,' · ')):''].filter(Boolean).join('\n');
+  const sFuerte=textoPlano(p.strengths), sDebil=textoPlano(p.weaknesses), sConc=textoPlano(p.conclusion);
+  const perfil=sFuerte.split('\n').map(x=>x.replace(/^[-·•\s]+/,'').trim()).filter(Boolean).join(' · ');
+  const notas=[sConc?('Conclusión: '+sConc.split('\n')[0]):'', sDebil?('A mejorar: '+sDebil.replace(/\n/g,' · ')):''].filter(Boolean).join('\n');
   openCaptacionModal({ n:(p.name||'').trim(), eq:p.club||'', pos:/^P\d+$/i.test(p.pos||'')?p.pos.toUpperCase():'',
     ico:capGuessTraits(p.badges||[]), perfil:perfil, notas:notas });
 }
@@ -7309,7 +7409,7 @@ function buildPlayerPage(p){
   body.appendChild(colC);
 
   const colR=elx('div','pl-col');
-  const tbox=(label,key,ph)=>{ const w=elx('div',''); w.style.cssText='display:flex;flex-direction:column;flex:1;min-height:0;'; w.appendChild(elx('div','lbl-mini',label)); const b=elx('div','txtbox'); b.style.cssText='flex:1;min-height:0;'; b.appendChild(ed(p,key,'',ph,true)); w.appendChild(b); return w; };
+  const tbox=(label,key,ph)=>{ const w=elx('div',''); w.style.cssText='display:flex;flex-direction:column;flex:1;min-height:0;'; w.appendChild(elx('div','lbl-mini',label)); const b=elx('div','txtbox'); b.style.cssText='flex:1;min-height:0;'; b.appendChild(edRico(p,key,'',ph)); w.appendChild(b); return w; };
   colR.appendChild(tbox('Fortalezas','strengths','- Puntos fuertes...'));
   colR.appendChild(tbox('Aspectos a mejorar','weaknesses','- Puntos débiles...'));
   colR.appendChild(tbox('Encaje en nuestro modelo','context','¿Cómo encaja en el modelo de juego?'));
@@ -7337,9 +7437,9 @@ function buildPlayerPage(p){
   const cbox=elx('div',''); cbox.style.cssText='display:flex;flex-direction:column;min-height:0;';
   cbox.appendChild(elx('div','lbl-mini','Conclusión / recomendación'));
   const chips=elx('div','no-print'); chips.style.cssText='display:flex;gap:4px;flex-wrap:wrap;margin-bottom:5px;';
-  PL_CONCLUSION.forEach(c=>{ const s=elx('span','pl-tag',c); s.onclick=()=>{ p.conclusion=(p.conclusion?p.conclusion.replace(/^.*?(\n|$)/,''):''); p.conclusion=c+(p.conclusion?'\n'+p.conclusion:''); savePlayers(); renderPlayer(); }; chips.appendChild(s); });
+  PL_CONCLUSION.forEach(c=>{ const s=elx('span','pl-tag',c); s.onclick=()=>{ const resto=sinPrimeraLinea(p.conclusion||''); p.conclusion=escapeHtml(c)+(resto?'<br>'+resto:''); savePlayers(); renderPlayer(); }; chips.appendChild(s); });
   cbox.appendChild(chips);
-  const cb=elx('div','txtbox'); cb.style.cssText='flex:1;min-height:0;'; cb.appendChild(ed(p,'conclusion','','Conclusión del informe...',true)); cbox.appendChild(cb);
+  const cb=elx('div','txtbox'); cb.style.cssText='flex:1;min-height:0;'; cb.appendChild(edRico(p,'conclusion','','Conclusión del informe...')); cbox.appendChild(cb);
   const sc=elx('div',''); sc.style.cssText='display:flex;align-items:center;gap:6px;margin-top:5px;font-size:10px;color:#555;';
   sc.appendChild(elx('span','','Informe realizado por:')); sc.appendChild(ed(p,'scout','','Nombre del analista'));
   cbox.appendChild(sc);
