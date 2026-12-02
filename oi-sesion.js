@@ -181,8 +181,8 @@ function quitaVelo(){
   if(v && v.parentNode) v.parentNode.removeChild(v);
 }
 function cabecera(){
-  return '<div class="oi-s-marca">El Once Inicial</div>'
-       + '<div class="oi-s-lema">Sistema de gestión para equipos</div>';
+  return '<div class="oi-s-marca">CDJ Manisense</div>'
+       + '<div class="oi-s-lema">Fútbol base · Gestión de equipos</div>';
 }
 function esc(s){
   return String(s==null?'':s).replace(/[&<>"]/g, function(c){
