@@ -11,14 +11,14 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png">
 <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png">
-<meta name="apple-mobile-web-app-title" content="El Once Inicial">
-<meta name="application-name" content="El Once Inicial">
+<meta name="apple-mobile-web-app-title" content="CDJ Manisense">
+<meta name="application-name" content="CDJ Manisense">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1B2A6B">
 
-<title>Pizarra Táctica — El Once Inicial</title>
+<title>Pizarra Táctica — CDJ Manisense</title>
 <style>
 :root{--navy:#1B2A6B;--navy-dark:#0d1530;--gold:#C8A84B;--gold-light:#e0c068;--bg:#0f1624;--bg2:#16202e;--bg3:#1c2a3a;--surface:#1e2d40;--surface2:#263548;--border:rgba(200,168,75,0.15);--border2:rgba(200,168,75,0.32);--text:#ddd8cc;--text2:#9a9280;--text3:#5e5a50;--red:#e05252;--radius:7px;--radius-lg:12px;--header-h:50px;--bottomnav-h:0px;}
 *{box-sizing:border-box;margin:0;padding:0;}
@@ -101,6 +101,9 @@ body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,san
 @media (pointer:fine){
   .tb-vista.solo-dedo{display:none;}
 }
+/* En la app del club la medida del campo la fija la categoria del equipo,
+   asi que los botones F11/F8 no se ensenan. */
+body.campo-fijo .sel-campo{display:none !important;}
 /* El aviso de "Shift+clic=multi" es de adorno y ya está en los títulos de
    los botones: por debajo de 1500 px se queda fuera de la barra y además
    empuja a los botones de capas. Se esconde ahí. */
@@ -480,7 +483,7 @@ input[type=color]{width:34px;height:28px;padding:1px;border:1px solid var(--bord
       <img src="logo.png" alt="">
     </div>
     <div class="oi-nav-text">
-      <span class="oi-nav-sub">El Once Inicial</span>
+      <span class="oi-nav-sub">CDJ Manisense</span>
       <span class="oi-nav-main">Pizarra Táctica</span>
     </div>
   </a>
@@ -699,6 +702,10 @@ input[type=color]{width:34px;height:28px;padding:1px;border:1px solid var(--bord
     <div class="tb tbw active" id="tb-full" onclick="setFT('full')">Completo</div>
     <div class="tb tbw" id="tb-half" onclick="setFT('half')">Medio</div>
     <div class="tb tbw" id="tb-zone" onclick="setFT('zone')">Zona</div>
+    <div class="tsep sel-campo"></div>
+    <span class="sel-campo" style="font-size:10px;color:var(--text3);">Medida:</span>
+    <div class="tb tbw sel-campo active" id="tb-campo-f11" onclick="ponCampo('f11')" title="Campo de Futbol 11 (105x68 m)">F11</div>
+    <div class="tb tbw sel-campo" id="tb-campo-f8" onclick="ponCampo('f8')" title="Campo de Futbol 8 (60x40 m)">F8</div>
     <div class="tsep"></div>
     <div class="tb" onclick="bringToFront()" title="Al frente (Cmd+Shift+])">
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="4" y="1" width="9" height="9" rx="1"/><rect x="1" y="4" width="9" height="9" rx="1" fill="var(--bg3)"/></svg>
@@ -855,6 +862,65 @@ let ELS=[],LINES=[],HIST=[],REDO=[],selEl=null,selLine=null;
 let selGroup=[]; // multi-selection: elements
 let selGroupLines=[]; // multi-selection: lines
 let tool='select',lt='pass',ft='full',horiz=true;
+// ============ MODELO DE CAMPO (F11 / F8) ============
+// Todas las marcas se dibujan en metros y se escalan, así que cambiar de
+// campo es cambiar de tabla. Los numeros de F8 salen del reglamento:
+// campo 50-65 x 30-45 (aqui 60x40), porteria 6x2, area de penalti 9 m de
+// profundidad y 24 de ancho, area de meta 3 x 12, punto de penalti a 9 m,
+// circulo central y arco del area de 6 m, arco de esquina 0,6 m y la
+// linea de fuera de juego a 12 m de la linea de meta.
+const CAMPOS={
+  f11:{clave:'f11',nombre:'Futbol 11',L:105,A:68,
+       areaD:16.5,areaW:40.32,metaD:5.5,metaW:18.32,
+       penal:11,arco:9.15,circulo:9.15,porteria:7.32,porteriaD:4,
+       esquina:1,fueraJuego:0,franjas:10},
+  f8 :{clave:'f8', nombre:'Futbol 8', L:60, A:40,
+       areaD:9,areaW:24,metaD:3,metaW:12,
+       penal:9,arco:6,circulo:6,porteria:6,porteriaD:2,recortaPorteria:true,
+       esquina:0.6,fueraJuego:12,franjas:8}
+};
+let campoTipo='f11';
+// El campo de la pantalla; con argumento, el de una tarea guardada.
+// Las tareas de antes no traen 'campo', asi que son de F11.
+function campoM(c){return CAMPOS[c||campoTipo]||CAMPOS.f11;}
+// El campo con el que arranca una tarea nueva. En la app del club lo fija la
+// categoria del equipo (CAMPO_FIJO=true) y entonces los botones F11/F8 no se
+// ensenan. Una tarea ya guardada SIEMPRE se dibuja con su propio campo, aunque
+// no sea el del equipo: si no, sus piezas saldrian estiradas.
+let CAMPO_POR_DEFECTO='f11';
+let CAMPO_FIJO=false;
+function marcaCampo(){
+  ['f11','f8'].forEach(k=>{const b=document.getElementById('tb-campo-'+k);if(b)b.classList.toggle('active',k===campoTipo);});
+}
+// Cambiar de medida cambia la forma del rectangulo del campo (105:68 contra
+// 60:40), asi que las piezas que ya hay se recolocan en proporcion: lo que
+// estaba en el punto de penalti sigue en el punto de penalti.
+function ponCampo(c,sinRemapear){
+  if(!CAMPOS[c])c='f11';
+  if(c===campoTipo){marcaCampo();return;}
+  const antes=fieldRect();
+  campoTipo=c;
+  const ahora=fieldRect();
+  if(!sinRemapear && antes.w>1 && antes.h>1 && ahora.w>1 && ahora.h>1){
+    const fx=v=>ahora.x+(v-antes.x)/antes.w*ahora.w;
+    const fy=v=>ahora.y+(v-antes.y)/antes.h*ahora.h;
+    const kx=ahora.w/antes.w, ky=ahora.h/antes.h;
+    ELS.forEach(e=>{e.x=fx(e.x);e.y=fy(e.y);
+      if(typeof e.zw==='number')e.zw*=kx;
+      if(typeof e.zh==='number')e.zh*=ky;});
+    LINES.forEach(l=>{l.x1=fx(l.x1);l.y1=fy(l.y1);l.x2=fx(l.x2);l.y2=fy(l.y2);});
+  }
+  marcaCampo();
+  vReinicia&&vReinicia(); vAjusta&&vAjusta(); pintaVista&&pintaVista();
+  render();
+}
+// La app del club llama a esto una vez, al arrancar.
+function fijaCampo(c){
+  CAMPO_POR_DEFECTO=CAMPOS[c]?c:'f11';
+  CAMPO_FIJO=true;
+  document.body.classList.add('campo-fijo');
+  ponCampo(CAMPO_POR_DEFECTO,true);
+}
 let isDrag=false,isDL=false,lip=null,dOff={x:0,y:0},dHnd=null;
 let elHnd=null;
 // Rubber-band selection
@@ -1108,7 +1174,7 @@ function fieldRect(){
   // nada fuera de la banda, así que con el campo de pie en un móvil ese
   // margen se recorta y el campo gana tamaño.
   const PAD=30, PADY=window.matchMedia('(pointer:coarse)').matches?8:30;
-  const ratio=105/68;
+  const ratio=campoM().L/campoM().A;
   let fw,fh;
   if(horiz){
     const avW=Math.max(1,W-PAD*2),avH=Math.max(1,H-PADY*2);
@@ -1143,59 +1209,70 @@ function drawField(){
 
 function drawFullField(){
   const {x,y,w,h}=fieldRect();
-  // Stripes
-  const ns=10;
+  const M=campoM();
+  // Franjas
+  const ns=M.franjas;
   for(let i=0;i<ns;i++){ctx.fillStyle=i%2===0?G1:G2;ctx.fillRect(x+i*w/ns,y,w/ns,h);}
 
-  // --- PROPORTIONAL MARKINGS (105m × 68m) ---
-  const m=w/105; // pixels per metre
+  const m=w/M.L; // pixeles por metro
 
-  // Boundary
+  // Banda
   ctx.strokeStyle=LW_C;ctx.lineWidth=1.8;ctx.setLineDash([]);
   ctx.strokeRect(x,y,w,h);
 
-  // Halfway line
+  // Linea media
   ctx.beginPath();ctx.moveTo(x+w/2,y);ctx.lineTo(x+w/2,y+h);ctx.stroke();
 
-  // Centre circle R=9.15m
-  ctx.beginPath();safeArc(x+w/2,y+h/2,9.15*m,0,Math.PI*2);ctx.stroke();
+  // Circulo central
+  ctx.beginPath();safeArc(x+w/2,y+h/2,M.circulo*m,0,Math.PI*2);ctx.stroke();
   ctx.fillStyle=LW_C;ctx.beginPath();safeArc(x+w/2,y+h/2,2.5,0,Math.PI*2);ctx.fill();
 
-  // Penalty areas: 40.32m wide (20.16 each side of centre), 16.5m deep
-  const paW=40.32*m,paD=16.5*m;
+  // Areas de penalti
+  const paW=M.areaW*m,paD=M.areaD*m;
   const cy=y+h/2;
-  // Left
   ctx.strokeRect(x,cy-paW/2,paD,paW);
-  // Right
   ctx.strokeRect(x+w-paD,cy-paW/2,paD,paW);
 
-  // Goal areas: 18.32m wide, 5.5m deep
-  const gaW=18.32*m,gaD=5.5*m;
+  // Areas de meta
+  const gaW=M.metaW*m,gaD=M.metaD*m;
   ctx.strokeRect(x,cy-gaW/2,gaD,gaW);
   ctx.strokeRect(x+w-gaD,cy-gaW/2,gaD,gaW);
 
-  // Penalty spots at 11m
-  const psX_L=x+11*m, psX_R=x+w-11*m;
+  // Puntos de penalti
+  const psX_L=x+M.penal*m, psX_R=x+w-M.penal*m;
   ctx.fillStyle=LW_C;
   ctx.beginPath();safeArc(psX_L,cy,2.5,0,Math.PI*2);ctx.fill();
   ctx.beginPath();safeArc(psX_R,cy,2.5,0,Math.PI*2);ctx.fill();
 
-  // Penalty arcs R=9.15m from spot, only outside the box
+  // Arcos del area, solo el trozo de fuera
   ctx.save();
   ctx.beginPath();ctx.rect(x+paD,y,Math.max(0,w-paD*2),h);ctx.clip();
   ctx.strokeStyle=LW_C;ctx.lineWidth=1.8;
-  ctx.beginPath();safeArc(psX_L,cy,9.15*m,0,Math.PI*2);ctx.stroke();
-  ctx.beginPath();safeArc(psX_R,cy,9.15*m,0,Math.PI*2);ctx.stroke();
+  ctx.beginPath();safeArc(psX_L,cy,M.arco*m,0,Math.PI*2);ctx.stroke();
+  ctx.beginPath();safeArc(psX_R,cy,M.arco*m,0,Math.PI*2);ctx.stroke();
   ctx.restore();
 
-  // Goals: 7.32m wide, shown as rectangular frame
-  const gW=7.32*m,gD=4*m;
+  // Linea de fuera de juego: solo la tiene el F8
+  if(M.fueraJuego>0){
+    ctx.strokeStyle=LW_L;ctx.lineWidth=1.4;ctx.setLineDash([7,5]);
+    [x+M.fueraJuego*m, x+w-M.fueraJuego*m].forEach(fx=>{
+      ctx.beginPath();ctx.moveTo(fx,y);ctx.lineTo(fx,y+h);ctx.stroke();
+    });
+    ctx.setLineDash([]);
+  }
+
+  // Porterias. Se dibujan FUERA de la banda, en el margen del lienzo. En F11
+  // ha sido siempre asi y se queda igual; en F8 el metro es mas grande y el
+  // marco se salia del lienzo, asi que alli se recorta al margen que haya.
+  const gW=M.porteria*m;
+  let gD=M.porteriaD*m;
+  if(M.recortaPorteria) gD=Math.min(gD,Math.max(2,x-1));
   ctx.strokeStyle=LW_L;ctx.lineWidth=2.2;
   ctx.strokeRect(x-gD,cy-gW/2,gD,gW);
   ctx.strokeRect(x+w,cy-gW/2,gD,gW);
 
-  // Corner arcs R=1m
-  const cr=Math.max(0,1*m);
+  // Arcos de esquina
+  const cr=Math.max(0,M.esquina*m);
   ctx.strokeStyle=LW_C;ctx.lineWidth=1.8;
   [[x,y,0,Math.PI/2],[x+w,y,Math.PI/2,Math.PI],[x,y+h,-Math.PI/2,0],[x+w,y+h,Math.PI,3*Math.PI/2]].forEach(([cx2,cy2,sa,ea])=>{
     ctx.beginPath();safeArc(cx2,cy2,cr,sa,ea);ctx.stroke();
@@ -1204,41 +1281,46 @@ function drawFullField(){
 
 function drawHalfField(){
   const {x,y,w,h}=fieldRect();
-  // Stripes
-  const ns=6;for(let i=0;i<ns;i++){ctx.fillStyle=i%2===0?G1:G2;ctx.fillRect(x+i*w/ns,y,w/ns,h);}
-  const m=w/105; // keep same scale (half field is 52.5m)
-  // But for half field display, w represents 52.5m
-  const mh=w/52.5;
+  const M=campoM();
+  // Franjas
+  const ns=Math.max(2,Math.round(M.franjas/1.7));
+  for(let i=0;i<ns;i++){ctx.fillStyle=i%2===0?G1:G2;ctx.fillRect(x+i*w/ns,y,w/ns,h);}
+  // Medio campo: el ancho representa media longitud, como venia haciendo
+  const mh=w/(M.L/2);
 
   ctx.strokeStyle=LW_C;ctx.lineWidth=1.8;ctx.setLineDash([]);
   ctx.strokeRect(x,y,w,h);
-  // Top = halfway line, bottom = goal line
-  // Centre arc (half circle at top)
-  ctx.beginPath();safeArc(x+w/2,y,9.15*mh,0,Math.PI);ctx.stroke();
-  // Centre mark
+  // Arriba la linea media, abajo la de meta
+  ctx.beginPath();safeArc(x+w/2,y,M.circulo*mh,0,Math.PI);ctx.stroke();
   ctx.fillStyle=LW_C;ctx.beginPath();safeArc(x+w/2,y,2.5,0,Math.PI*2);ctx.fill();
 
   const cy2=x+w/2;
-  // Penalty area: 40.32m wide, 16.5m deep from bottom
-  const paW=40.32*mh,paD=16.5*mh;
+  const paW=M.areaW*mh,paD=M.areaD*mh;
   ctx.strokeRect(x+(w-paW)/2,y+h-paD,paW,paD);
-  // Goal area
-  const gaW=18.32*mh,gaD=5.5*mh;
+  const gaW=M.metaW*mh,gaD=M.metaD*mh;
   ctx.strokeRect(x+(w-gaW)/2,y+h-gaD,gaW,gaD);
-  // Penalty spot
-  const psY=y+h-11*mh;
+  const psY=y+h-M.penal*mh;
   ctx.fillStyle=LW_C;ctx.beginPath();safeArc(cy2,psY,2.5,0,Math.PI*2);ctx.fill();
-  // Penalty arc (outside the box only)
+  // Arco del area, solo el trozo de fuera
   ctx.save();ctx.beginPath();ctx.rect(x,y,w,Math.max(0,h-paD));ctx.clip();
   ctx.strokeStyle=LW_C;ctx.lineWidth=1.8;
-  ctx.beginPath();safeArc(cy2,psY,9.15*mh,0,Math.PI*2);ctx.stroke();
+  ctx.beginPath();safeArc(cy2,psY,M.arco*mh,0,Math.PI*2);ctx.stroke();
   ctx.restore();
-  // Goal
-  const gW=7.32*mh,gD=4;
+  // Linea de fuera de juego: solo la tiene el F8
+  if(M.fueraJuego>0){
+    const fy=y+h-M.fueraJuego*mh;
+    if(fy>y){
+      ctx.strokeStyle=LW_L;ctx.lineWidth=1.4;ctx.setLineDash([7,5]);
+      ctx.beginPath();ctx.moveTo(x,fy);ctx.lineTo(x+w,fy);ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+  // Porteria
+  const gW=M.porteria*mh,gD=4;
   ctx.strokeStyle=LW_L;ctx.lineWidth=2.2;
   ctx.strokeRect(x+(w-gW)/2,y+h,gW,gD);
-  // Corner arcs
-  const cr=Math.max(0,1*mh);ctx.strokeStyle=LW_C;ctx.lineWidth=1.8;
+  // Arcos de esquina
+  const cr=Math.max(0,M.esquina*mh);ctx.strokeStyle=LW_C;ctx.lineWidth=1.8;
   [[x,y+h,-Math.PI/2,0],[x+w,y+h,Math.PI,3*Math.PI/2]].forEach(([cx2,cy3,sa,ea])=>{
     ctx.beginPath();safeArc(cx2,cy3,cr,sa,ea);ctx.stroke();
   });
@@ -3047,7 +3129,7 @@ function removeExtraRol(i){extraRoles.splice(i,1);renderExtraRoles();}
 function addPunt(){const l=document.getElementById('punt-list');const d=document.createElement('div');d.className='vitem';d.innerHTML=`<input type="text" class="fi" placeholder="Ej: Gol = 2 pts · Pase puerta = 1 pt" style="flex:1;"><button class="btn btn-sm btn-danger" onclick="this.closest('.vitem').remove()" style="flex-shrink:0;">✕</button>`;l.appendChild(d);}
 function addVar(){const l=document.getElementById('var-list');const d=document.createElement('div');d.className='vitem';d.innerHTML=`<input type="text" class="fi" placeholder="Describe la variante..." style="flex:1;"><button class="btn btn-sm btn-danger" onclick="this.closest('.vitem').remove()" style="flex-shrink:0;">✕</button>`;l.appendChild(d);}
 
-function getForm(){return{name:document.getElementById('task-name').value,tipos:getSelTipos(),fasePrincipal:document.getElementById('fase-p').value,faseSecundaria:document.getElementById('fase-s').value,iP:[...iP],iS:[...iS],pct:document.getElementById('pslider').value,socio:document.getElementById('socio').value,espTipo:document.getElementById('esp-tipo').value,espW:document.getElementById('esp-w').value,espH:document.getElementById('esp-h').value,desarrollo:document.getElementById('desarrollo').value,puntuaciones:[...document.querySelectorAll('#punt-list .fi')].map(i=>i.value).filter(Boolean),roles:{e:document.getElementById('rol-e').value,e2:document.getElementById('rol-e2').value,pf:document.getElementById('rol-pf').value,ep:document.getElementById('rol-ep').value},extraRoles:JSON.parse(JSON.stringify(extraRoles)),materiales:{goal:document.getElementById('mat-goal').checked,mini:document.getElementById('mat-mini').checked,cone:document.getElementById('mat-cone').checked,pole:document.getElementById('mat-pole').checked,ball:document.getElementById('mat-ball').checked,vest:document.getElementById('mat-vest').checked},variantes:[...document.querySelectorAll('#var-list .fi')].map(i=>i.value).filter(Boolean),ELS:JSON.parse(JSON.stringify(ELS)),LINES:JSON.parse(JSON.stringify(LINES)),canvasW:VW(),canvasH:VH(),campoR:(function(){const f=fieldRect();
+function getForm(){return{name:document.getElementById('task-name').value,tipos:getSelTipos(),fasePrincipal:document.getElementById('fase-p').value,faseSecundaria:document.getElementById('fase-s').value,iP:[...iP],iS:[...iS],pct:document.getElementById('pslider').value,socio:document.getElementById('socio').value,espTipo:document.getElementById('esp-tipo').value,espW:document.getElementById('esp-w').value,espH:document.getElementById('esp-h').value,desarrollo:document.getElementById('desarrollo').value,puntuaciones:[...document.querySelectorAll('#punt-list .fi')].map(i=>i.value).filter(Boolean),roles:{e:document.getElementById('rol-e').value,e2:document.getElementById('rol-e2').value,pf:document.getElementById('rol-pf').value,ep:document.getElementById('rol-ep').value},extraRoles:JSON.parse(JSON.stringify(extraRoles)),materiales:{goal:document.getElementById('mat-goal').checked,mini:document.getElementById('mat-mini').checked,cone:document.getElementById('mat-cone').checked,pole:document.getElementById('mat-pole').checked,ball:document.getElementById('mat-ball').checked,vest:document.getElementById('mat-vest').checked},variantes:[...document.querySelectorAll('#var-list .fi')].map(i=>i.value).filter(Boolean),ELS:JSON.parse(JSON.stringify(ELS)),LINES:JSON.parse(JSON.stringify(LINES)),campo:campoTipo,canvasW:VW(),canvasH:VH(),campoR:(function(){const f=fieldRect();
   return {x:f.x,y:f.y,w:f.w,h:f.h};})()};}
 // Al guardar una tarea que ya existe, se pregunta: pisarla o dejarla
 // como está y guardar una copia. Así se pueden tener las dos versiones
@@ -3144,8 +3226,10 @@ function saveTask(){
   localStorage.setItem('pz_tasks_v3',JSON.stringify(tasks));
   renderLib();renderMDJ();notify('✓ Tarea guardada');
 }
-function newTask(){tid=null;ELS=[];LINES=[];selEl=null;selLine=null;selGroup=[];selGroupLines=[];iP=[];iS=[];iP_fromMDJ=new Set();iS_fromMDJ=new Set();['task-name','socio','desarrollo','rol-e','rol-e2','rol-pf','rol-ep','esp-w','esp-h'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});document.getElementById('fase-p').value='';document.getElementById('fase-s').value='';fsManual=false;document.getElementById('socio-prev').textContent='—';document.querySelectorAll('#twrap .tchip').forEach(c=>c.classList.remove('sel'));['mat-goal','mat-mini','mat-cone','mat-pole','mat-ball','mat-vest'].forEach(id=>{const el=document.getElementById(id);if(el)el.checked=false;});renderII('p');renderII('s');extraRoles=[];renderExtraRoles();document.getElementById('punt-list').innerHTML='';addPunt();document.getElementById('var-list').innerHTML='';addVar();updPct(70);document.getElementById('pslider').value=70;closeProps();render();notify('Nueva tarea lista');}
+function newTask(){tid=null;ponCampo(CAMPO_POR_DEFECTO,true);ELS=[];LINES=[];selEl=null;selLine=null;selGroup=[];selGroupLines=[];iP=[];iS=[];iP_fromMDJ=new Set();iS_fromMDJ=new Set();['task-name','socio','desarrollo','rol-e','rol-e2','rol-pf','rol-ep','esp-w','esp-h'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});document.getElementById('fase-p').value='';document.getElementById('fase-s').value='';fsManual=false;document.getElementById('socio-prev').textContent='—';document.querySelectorAll('#twrap .tchip').forEach(c=>c.classList.remove('sel'));['mat-goal','mat-mini','mat-cone','mat-pole','mat-ball','mat-vest'].forEach(id=>{const el=document.getElementById(id);if(el)el.checked=false;});renderII('p');renderII('s');extraRoles=[];renderExtraRoles();document.getElementById('punt-list').innerHTML='';addPunt();document.getElementById('var-list').innerHTML='';addVar();updPct(70);document.getElementById('pslider').value=70;closeProps();render();notify('Nueva tarea lista');}
 function loadTask(t){
+  // El campo de la tarea. Las de antes no lo traen: son de F11.
+  ponCampo((t&&t.campo)||'f11',true);
   tid=t.id;
   ELS=JSON.parse(JSON.stringify(t.ELS||[]));
   LINES=JSON.parse(JSON.stringify(t.LINES||[]));
@@ -3667,6 +3751,7 @@ async function pptxATarea(buffer, fichero, tipo){
     name:nombre, tipos:[tipo||'Microestructura'],
     fasePrincipal:faseP, faseSecundaria:(FASE_CONTRARIA[faseP]||''),
     iP:pptTrozos(ip), iS:pptTrozos(is), pct:70,
+    campo:'f11',
     socio:pptSocio(nombre), espTipo:pptEspacio(espac,mom2), espW:'', espH:'',
     desarrollo:desa, puntuaciones:[],
     roles:roles, extraRoles:extra,
@@ -4035,55 +4120,67 @@ function renderLib(){
 
   // Field SVG generator — matches editor exactly (105:68, horizontal)
   function makeFieldSVG(t){
-    const VW=900,VH=Math.round(900*(68/105)); // 900x583 viewBox, 105:68 ratio
-    const ratio=105/68;
+    // El campo de la tarjeta sale del mismo modelo que el editor. Las tareas
+    // guardadas antes de existir el F8 no traen 'campo', asi que son de F11 y
+    // se dibujan exactamente igual que siempre.
+    const M=(t&&CAMPOS[t.campo])||CAMPOS.f11;
+    const ratio=M.L/M.A;
+    const VW=900,VH=Math.round(900/ratio);
     const PAD=20;
     const fw=VW-PAD*2, fh=VH-PAD*2;
-    const m=fw/105; // pixels per metre
+    const m=fw/M.L; // pixeles por metro
     const cx=PAD+fw/2, cy=PAD+fh/2;
     const G1='#1e3d1e',G2='#183318';
     let s=`<rect width="${VW}" height="${VH}" fill="#0d1a0d"/>`;
-    // Stripes
-    for(let i=0;i<10;i++)s+=`<rect x="${PAD+i*fw/10}" y="${PAD}" width="${fw/10}" height="${fh}" fill="${i%2===0?G1:G2}"/>`;
-    // Boundary
+    // Franjas
+    for(let i=0;i<M.franjas;i++)s+=`<rect x="${PAD+i*fw/M.franjas}" y="${PAD}" width="${fw/M.franjas}" height="${fh}" fill="${i%2===0?G1:G2}"/>`;
+    // Banda
     s+=`<rect x="${PAD}" y="${PAD}" width="${fw}" height="${fh}" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1.5"/>`;
-    // Halfway
+    // Linea media
     s+=`<line x1="${cx}" y1="${PAD}" x2="${cx}" y2="${PAD+fh}" stroke="rgba(255,255,255,0.85)" stroke-width="1.5"/>`;
-    // Centre circle R=9.15m
-    s+=`<circle cx="${cx}" cy="${cy}" r="${9.15*m}" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1.5"/>`;
+    // Circulo central
+    s+=`<circle cx="${cx}" cy="${cy}" r="${M.circulo*m}" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1.5"/>`;
     s+=`<circle cx="${cx}" cy="${cy}" r="3" fill="rgba(255,255,255,0.85)"/>`;
-    // Penalty areas (40.32m wide, 16.5m deep)
-    const paW=40.32*m, paD=16.5*m;
+    // Areas de penalti
+    const paW=M.areaW*m, paD=M.areaD*m;
     s+=`<rect x="${PAD}" y="${cy-paW/2}" width="${paD}" height="${paW}" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1.2"/>`;
     s+=`<rect x="${PAD+fw-paD}" y="${cy-paW/2}" width="${paD}" height="${paW}" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1.2"/>`;
-    // Goal areas (18.32m wide, 5.5m deep)
-    const gaW=18.32*m, gaD=5.5*m;
+    // Areas de meta
+    const gaW=M.metaW*m, gaD=M.metaD*m;
     s+=`<rect x="${PAD}" y="${cy-gaW/2}" width="${gaD}" height="${gaW}" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1"/>`;
     s+=`<rect x="${PAD+fw-gaD}" y="${cy-gaW/2}" width="${gaD}" height="${gaW}" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1"/>`;
-    // Goals (7.32m)
-    const gW=7.32*m, gDep=6;
+    // Porterias
+    const gW=M.porteria*m, gDep=6;
     s+=`<rect x="${PAD-gDep}" y="${cy-gW/2}" width="${gDep}" height="${gW}" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="1.5"/>`;
     s+=`<rect x="${PAD+fw}" y="${cy-gW/2}" width="${gDep}" height="${gW}" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="1.5"/>`;
-    // Penalty spots at 11m
-    const psXL=PAD+11*m, psXR=PAD+fw-11*m;
+    // Puntos de penalti
+    const psXL=PAD+M.penal*m, psXR=PAD+fw-M.penal*m;
     s+=`<circle cx="${psXL}" cy="${cy}" r="2.5" fill="rgba(255,255,255,0.85)"/>`;
     s+=`<circle cx="${psXR}" cy="${cy}" r="2.5" fill="rgba(255,255,255,0.85)"/>`;
-    // ── Arcos del área ──
-    // Antes eran dos CÍRCULOS ENTEROS recortados con un <clipPath id="larc">.
-    // Dos problemas: el identificador se repetía en todas las fichas de la
-    // página, y al imprimir las fichas de la librería quedan en
-    // display:none, así que el recorte al que apuntaban dejaba de estar
-    // dibujado y Chrome pintaba el círculo SIN recortar: salía una
-    // circunferencia entera dentro de cada área. Ahora se dibuja
+    // --- Arcos del area ---
+    // Antes eran dos CIRCULOS ENTEROS recortados con un <clipPath id="larc">.
+    // Dos problemas: el identificador se repetia en todas las fichas de la
+    // pagina, y al imprimir las fichas de la libreria quedan en
+    // display:none, asi que el recorte al que apuntaban dejaba de estar
+    // dibujado y Chrome pintaba el circulo SIN recortar: salia una
+    // circunferencia entera dentro de cada area. Ahora se dibuja
     // directamente el trozo de arco, sin recortes ni identificadores.
-    const Rp=9.15*m;
-    const dxArc=(16.5-11)*m;                       // del punto de penalti a la línea del área
+    // En F8 el punto de penalti cae sobre la linea del area (los dos a 9 m),
+    // asi que dxArc vale 0 y sale el semicirculo entero que pide el reglamento.
+    const Rp=M.arco*m;
+    const dxArc=Math.min(Rp,Math.max(0,(M.areaD-M.penal)*m)); // del punto de penalti a la linea del area
     const dyArc=Math.sqrt(Math.max(0,Rp*Rp-dxArc*dxArc));
     const xArcL=PAD+paD, xArcR=PAD+fw-paD;
     s+=`<path d="M${xArcL},${cy-dyArc} A${Rp},${Rp} 0 0,1 ${xArcL},${cy+dyArc}" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1.2"/>`;
     s+=`<path d="M${xArcR},${cy+dyArc} A${Rp},${Rp} 0 0,1 ${xArcR},${cy-dyArc}" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1.2"/>`;
-    // Corner arcs R=1m
-    const cr=1*m;
+    // Linea de fuera de juego: solo la tiene el F8
+    if(M.fueraJuego>0){
+      [PAD+M.fueraJuego*m, PAD+fw-M.fueraJuego*m].forEach(fx=>{
+        s+=`<line x1="${fx}" y1="${PAD}" x2="${fx}" y2="${PAD+fh}" stroke="rgba(255,255,255,0.35)" stroke-width="1.1" stroke-dasharray="7,5"/>`;
+      });
+    }
+    // Arcos de esquina
+    const cr=M.esquina*m;
     [[PAD,PAD,0,90],[PAD+fw,PAD,90,180],[PAD,PAD+fh,-90,0],[PAD+fw,PAD+fh,180,270]].forEach(([ax,ay,sa,ea])=>{
       const r1=sa*Math.PI/180,r2=ea*Math.PI/180;
       const x1=ax+cr*Math.cos(r1),y1=ay+cr*Math.sin(r1),x2=ax+cr*Math.cos(r2),y2=ay+cr*Math.sin(r2);
@@ -4730,6 +4827,47 @@ window.sv = function(view) {
   if(btn) btn.classList.add('active');
   if(_origSvPiz) _origSvPiz(view);
 };
+
+// ══════════════ CDJ MANISENSE ══════════════
+// La medida del campo la manda la categoria del equipo y no se puede
+// cambiar: los equipos de Futbol 8 (Querubin, Prebenjamin, Benjamin y
+// Alevin) salen siempre con campo de F8; los de Futbol 11 (Infantil,
+// Cadete, Juvenil y Amateur) con campo de F11. Se mira por la palabra de
+// la categoria, no por una lista cerrada, asi que un equipo nuevo
+// (pongamos "Alevin E") tambien sale bien sin tocar nada.
+// Si el nombre no se reconoce, se dejan los botones para elegir a mano.
+const CAT_F8 =['querubin','prebenjamin','benjamin','alevin'];
+const CAT_F11=['infantil','cadete','juvenil','amateur','senior','veterano'];
+function sinTildes(v){return String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+function campoDeEquipo(nombre){
+  const n=sinTildes(nombre);
+  // Primero F8: "prebenjamin" contiene "benjamin", y los dos son de F8,
+  // asi que el orden no cambia el resultado, pero se deja explicito.
+  for(const c of CAT_F8){ if(n.indexOf(c)>=0) return 'f8'; }
+  for(const c of CAT_F11){ if(n.indexOf(c)>=0) return 'f11'; }
+  return null;
+}
+function nombreDelEquipo(){
+  try{ const e=JSON.parse(localStorage.getItem('oi_nube_espacio')||'null');
+       if(e&&e.nombre) return e.nombre; }catch(_){}
+  try{ const d=window.OISesion&&window.OISesion.datos();
+       if(d&&d.espacio&&d.espacio.nombre) return d.espacio.nombre; }catch(_){}
+  return '';
+}
+function aplicaCampoDelEquipo(){
+  try{
+    const c=campoDeEquipo(nombreDelEquipo());
+    if(c){ fijaCampo(c); }
+    else { CAMPO_FIJO=false; document.body.classList.remove('campo-fijo'); marcaCampo(); }
+  }catch(_){}
+}
+// Se llama tres veces porque la sesion se carga despues de este script:
+// ahora (con lo que quedo guardado la vez anterior), al acabar de montarse
+// la pagina y al terminar de cargar, que es cuando la nube ya ha contestado.
+aplicaCampoDelEquipo();
+document.addEventListener('DOMContentLoaded',aplicaCampoDelEquipo);
+window.addEventListener('load',aplicaCampoDelEquipo);
+
 </script>
 </body>
 </html>
