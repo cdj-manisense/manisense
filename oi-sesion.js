@@ -14,15 +14,15 @@
      · SIN COBERTURA NO TE DEJA FUERA. Si ya habías entrado en este
        navegador y la nube no responde, entras igual y trabajas en local.
        La puerta solo aparece cuando NUNCA has entrado aquí.
-     · Usa las mismas claves de localStorage que analisis.html
+     · Usa las mismas claves de localStorage en todas las pantallas
        (oi_nube_ses, oi_nube_espacio), así las dos partes se entienden.
    ══════════════════════════════════════════════════════════════════════ */
 (function(){
 'use strict';
 if(window.OISesion) return;
 
-var URL_  = 'https://npaddnmffepnuidekynb.supabase.co';
-var KEY   = 'sb_publishable_YfvyI8taXsUNCcun0kYUnw_BlxCbPR9';
+var URL_  = 'https://vzrvkoufosfxjiyrwioi.supabase.co';
+var KEY   = 'sb_publishable_UrVYknVw5xByM0YscPCDTA_tBS6h0nI';
 var K_SES = 'oi_nube_ses';
 var K_ESP = 'oi_nube_espacio';
 var K_INV = 'oi_nube_invitacion_pendiente';
