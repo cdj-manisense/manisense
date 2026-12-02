@@ -107,7 +107,8 @@ module.exports = async (req, res) => {
     const origen = (req.headers.origin && /^https?:\/\//.test(req.headers.origin))
       ? req.headers.origin
       : 'https://' + (req.headers.host || 'app-integral.vercel.app');
-    const enlace = origen + '/analisis.html?invitacion=' + encodeURIComponent(token);
+    // En esta app no hay pantalla de analisis: la invitacion lleva al inicio.
+    const enlace = origen + '/inicio.html?invitacion=' + encodeURIComponent(token);
 
     // 4. El correo. Si la persona no tiene cuenta, se le manda la
     //    invitación de Supabase. Si YA la tiene —porque la invitaron
