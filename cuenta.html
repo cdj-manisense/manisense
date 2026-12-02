@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>El Once Inicial · Cuenta y equipo</title>
+<title>CDJ Manisense · Cuenta y equipo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -109,7 +109,7 @@ input:disabled{color:var(--text3);background:rgba(0,0,0,.2);}
   <a href="inicio.html" class="oi-nav-left">
     <div class="oi-logo-circle"><img src="logo.png" alt=""></div>
     <div class="oi-nav-text">
-      <span class="oi-nav-sub">El Once Inicial</span>
+      <span class="oi-nav-sub">CDJ Manisense</span>
       <span class="oi-nav-main">Cuenta y equipo</span>
     </div>
   </a>
@@ -507,7 +507,8 @@ async function accion(a, b){
 }
 
 function enlaceDe(token){
-  return location.origin + '/analisis.html?invitacion=' + token;
+  // En esta app no hay pantalla de analisis: la invitacion lleva al inicio.
+  return location.origin + '/inicio.html?invitacion=' + token;
 }
 // Invitar de verdad: lo hace la función de servidor, que es la única que
 // puede crearle la cuenta a alguien y mandarle el correo. Si todavía no
