@@ -11,14 +11,14 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png">
 <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png">
-<meta name="apple-mobile-web-app-title" content="El Once Inicial">
-<meta name="application-name" content="El Once Inicial">
+<meta name="apple-mobile-web-app-title" content="CDJ Manisense">
+<meta name="application-name" content="CDJ Manisense">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1B2A6B">
 
-<title>El Once Inicial</title>
+<title>CDJ Manisense</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@300;400;500;600;700&family=Barlow+Condensed:wght@300;400;600;700&display=swap');
 *{margin:0;padding:0;box-sizing:border-box;}
@@ -979,9 +979,15 @@ body{font-family:'Barlow',sans-serif;cursor:default;}
 #oi-cab{display:none;}
 #oi-gira-pie{display:none;}
 </style>
+<style>
+/* CDJ Manisense: la app lleva solo Pizarra, Planificacion, Planilla de
+   sesion y Datos de jugadores. Los otros tres objetos del escritorio
+   (Captacion, Analisis y Modelo de juego) no se ensenan. */
+#bind-hs, #mon-hs, #model-hs { display:none !important; }
+</style>
 </head>
 <body>
-<div id="oi-cab"><b>EL ONCE INICIAL</b><span>SISTEMA DE GESTIÓN PARA EQUIPOS</span></div>
+<div id="oi-cab"><b>CDJ MANISENSE</b><span>FÚTBOL BASE · GESTIÓN DE EQUIPOS</span></div>
 <div id="oi-gira-pie" style="position:fixed;bottom:0;left:0;right:0;z-index:40;
   align-items:center;justify-content:center;gap:9px;padding:14px 16px 18px;
   background:linear-gradient(0deg,rgba(6,10,22,.97),rgba(6,10,22,0));
@@ -1331,10 +1337,7 @@ function go(d){
     'pizarra':     'pizarra.html',
     'sesion':      'sesion.html',
     'sesiones':    'sesion.html',
-    'captacion':   'captacion.html',
-    'modelojuego': 'pizarra.html#modelojuego',
     'planificacion': 'planificacion.html',
-    'analisis': 'analisis.html',
     'datos': 'datos.html',
   };
   // Módulos en desarrollo — muestran "Próximamente"
