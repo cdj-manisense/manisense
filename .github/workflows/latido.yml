@@ -36,8 +36,8 @@ jobs:
     steps:
       - name: Llamar a la base de datos
         run: |
-          URL="https://npaddnmffepnuidekynb.supabase.co"
-          KEY="sb_publishable_YfvyI8taXsUNCcun0kYUnw_BlxCbPR9"
+          URL="https://vzrvkoufosfxjiyrwioi.supabase.co"
+          KEY="sb_publishable_UrVYknVw5xByM0YscPCDTA_tBS6h0nI"
 
           # Se reintenta: un fallo de red puntual no debe dar la alarma.
           for intento in 1 2 3; do
