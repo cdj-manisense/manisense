@@ -1,0 +1,66 @@
+name: Latido
+
+# Mantiene viva la base de datos del CDJ Manisense.
+#
+# Supabase pausa los proyectos gratuitos cuando pasan unos dias sin
+# actividad, asi que esto le da un toque todos los dias.
+#
+# Y una vez al mes guarda la fecha en .github/ultimo-latido.txt. Eso no
+# es un capricho: GitHub DESACTIVA los workflows programados cuando un
+# repositorio pasa 60 dias sin ninguna actividad. Un club en verano pasa
+# mas de 60 dias sin tocar nada, y entonces se apagaria justo el latido
+# que evita que la base se pause. Guardando algo cada mes, el repositorio
+# nunca queda inactivo y el latido no se apaga solo.
+#
+# La clave que lleva es la PUBLICABLE, la misma que ya viaja dentro de la
+# app. No es la secreta: lo que protege los datos son las reglas por fila.
+
+on:
+  schedule:
+    - cron: '12 6 * * *'   # todos los dias a las 06:12 UTC
+  workflow_dispatch:        # y a mano, desde la pestana Actions
+
+permissions:
+  contents: write
+
+jobs:
+  latido:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Traer el repositorio
+        uses: actions/checkout@v4
+
+      - name: Dar un toque a la base de datos
+        run: |
+          CLAVE='sb_publishable_UrVYknVw5xByM0YscPCDTA_tBS6h0nI'
+          URL='https://vzrvkoufosfxjiyrwioi.supabase.co/rest/v1/rpc/latido'
+          codigo=$(curl -s -o /tmp/salida.txt -w '%{http_code}' \
+            -X POST "$URL" \
+            -H "apikey: $CLAVE" \
+            -H "Authorization: Bearer $CLAVE" \
+            -H 'Content-Type: application/json' \
+            -d '{}')
+          echo "Respuesta de Supabase: $codigo"
+          cat /tmp/salida.txt || true
+          if [ "$codigo" != '200' ] && [ "$codigo" != '204' ]; then
+            echo 'El latido no ha respondido bien'
+            exit 1
+          fi
+
+      - name: Dejar constancia el dia 1 de cada mes
+        run: |
+          if [ "$(date -u +%d)" != '01' ]; then
+            echo 'Hoy no toca escribir; el latido ya ha sonado.'
+            exit 0
+          fi
+          mkdir -p .github
+          date -u '+%Y-%m-%d %H:%M UTC' > .github/ultimo-latido.txt
+          git config user.name 'Latido'
+          git config user.email 'latido@users.noreply.github.com'
+          git add .github/ultimo-latido.txt
+          if git diff --staged --quiet; then
+            echo 'Sin cambios que guardar.'
+          else
+            git commit -m "Latido: $(date -u '+%Y-%m-%d')"
+            git push
+          fi
