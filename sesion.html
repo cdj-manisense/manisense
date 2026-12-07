@@ -162,6 +162,18 @@
 .distrib-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px;}
 .distrib-cell{background:#f5f7fb;border:1px solid rgba(27,42,107,0.18);color:#111;border-radius:3px;padding:3px 6px;font-size:10px;color:var(--text3);min-height:22px;cursor:text;}
 .distrib-cell:focus{outline:none;border-color:rgba(200,168,75,0.3);color:var(--text);}
+/* Barra de formato de la Distribucion de jugadores */
+.fmt-bar{position:absolute;z-index:9000;display:none;gap:3px;align-items:center;
+  background:#1e2d40;border:1px solid rgba(200,168,75,0.45);border-radius:6px;
+  padding:4px 6px;box-shadow:0 8px 24px rgba(0,0,0,0.45);}
+.fmt-bar button{background:#0f1624;color:#ddd8cc;border:1px solid rgba(255,255,255,0.14);
+  border-radius:4px;min-width:24px;height:22px;font-size:11px;line-height:1;cursor:pointer;padding:0 5px;}
+.fmt-bar button:hover{border-color:#C8A84B;}
+.fmt-bar button.fmt-col{width:18px;min-width:18px;height:18px;border-radius:50%;padding:0;border:1px solid rgba(255,255,255,0.35);}
+.fmt-bar .fmt-sep{width:1px;height:16px;background:rgba(255,255,255,0.18);}
+.fmt-bar select{background:#0f1624;color:#ddd8cc;border:1px solid rgba(255,255,255,0.14);
+  border-radius:4px;height:22px;font-size:10px;font-family:inherit;}
+@media print{ .fmt-bar{display:none !important;} }
 
 /* Bottom tables */
 .bottom-section{display:grid;grid-template-columns:1fr 280px;gap:12px;margin-bottom:20px;}
@@ -1351,7 +1363,8 @@ function renderSession(s){
         <div class="te-section-title">Distribución Jugadores</div>
         <div class="distrib-grid" style="grid-template-columns:repeat(5,1fr);gap:3px;margin-top:4px;">
           ${td.distrib.map((v,di)=>`<div class="distrib-cell" contenteditable="true" style="color:#111;"
-            oninput="updateDistrib('${s.id}','${t.id}',${di},this.textContent)">${v||''}</div>`).join('')}
+            onfocus="enfocaDistrib(this)" onblur="dejaDistrib()"
+            oninput="updateDistrib('${s.id}','${t.id}',${di},this.innerHTML)">${v||''}</div>`).join('')}
         </div>
       </div>
       <div>
@@ -1711,11 +1724,108 @@ function updateITC(sid,tid,field,val){
   s.taskData[tid][field]=val;
   saveSessions();updateTotals(s);
 }
+// ── Formato de texto en la Distribucion de jugadores ──────────────────────
+// Las celdas guardan HTML (negrita, color, subrayado, tipo de letra) en vez de
+// texto pelado, para poder agrupar jugadores por equipos de un vistazo.
+var _celdaDistrib=null;
+function limpiaDistrib(h){
+  var d=document.createElement('div'); d.innerHTML=String(h==null?'':h);
+  var ok={B:1,STRONG:1,I:1,EM:1,U:1,SPAN:1,FONT:1,BR:1,DIV:1};
+  var els=d.querySelectorAll('*');
+  for(var i=0;i<els.length;i++){
+    var el=els[i];
+    if(!ok[el.tagName]){
+      while(el.firstChild) el.parentNode.insertBefore(el.firstChild,el);
+      el.parentNode.removeChild(el);
+      continue;
+    }
+    var at=[].slice.call(el.attributes);
+    for(var j=0;j<at.length;j++){
+      var n=at[j].name.toLowerCase();
+      if(n==='style'||n==='color'||n==='face'||n==='size') continue;
+      el.removeAttribute(at[j].name);
+    }
+    if(el.hasAttribute('style')){
+      el.setAttribute('style', String(el.getAttribute('style'))
+        .replace(/url\s*\(/gi,'').replace(/expression/gi,''));
+    }
+  }
+  return d.innerHTML;
+}
+function barraDistrib(){
+  var b=document.getElementById('fmt-distrib');
+  if(b) return b;
+  b=document.createElement('div'); b.id='fmt-distrib'; b.className='fmt-bar no-print';
+  var cols=['#111111','#C0392B','#1F6FB2','#1E8449','#B8860B','#7D3C98'];
+  var h='<button type="button" data-c="bold" title="Negrita"><b>N</b></button>'
+       +'<button type="button" data-c="italic" title="Cursiva"><i>C</i></button>'
+       +'<button type="button" data-c="underline" title="Subrayado"><u>S</u></button>'
+       +'<span class="fmt-sep"></span>';
+  for(var i=0;i<cols.length;i++){
+    h+='<button type="button" class="fmt-col" data-col="'+cols[i]+'" '
+      +'style="background:'+cols[i]+';" title="Color del texto"></button>';
+  }
+  h+='<span class="fmt-sep"></span>'
+    +'<select class="fmt-fuente" title="Tipo de letra">'
+      +'<option value="">Letra</option>'
+      +'<option value="Barlow, Segoe UI, sans-serif">Barlow</option>'
+      +'<option value="Barlow Condensed, sans-serif">Condensada</option>'
+      +'<option value="Georgia, serif">Georgia</option>'
+      +'<option value="Courier New, monospace">Monoespaciada</option>'
+    +'</select>'
+    +'<button type="button" data-c="removeFormat" title="Quitar formato">&#10005;</button>';
+  b.innerHTML=h;
+  // Sin esto, al pulsar un boton la celda pierde el foco y se va la seleccion.
+  b.addEventListener('mousedown',function(ev){ ev.preventDefault(); });
+  b.addEventListener('click',function(ev){
+    var t=ev.target.closest ? ev.target.closest('button') : null;
+    if(!t||!_celdaDistrib) return;
+    aplicaDistrib(t.getAttribute('data-col') ? 'foreColor' : t.getAttribute('data-c'),
+                  t.getAttribute('data-col')||null);
+  });
+  b.querySelector('.fmt-fuente').addEventListener('change',function(ev){
+    if(!ev.target.value) return;
+    aplicaDistrib('fontName', ev.target.value);
+    ev.target.value='';
+  });
+  document.body.appendChild(b);
+  return b;
+}
+function aplicaDistrib(cmd,val){
+  if(!_celdaDistrib||!cmd) return;
+  _celdaDistrib.focus();
+  try{ document.execCommand('styleWithCSS',false,true); }catch(e){}
+  document.execCommand(cmd,false,val);
+  _celdaDistrib.dispatchEvent(new Event('input',{bubbles:true}));
+}
+function enfocaDistrib(el){
+  _celdaDistrib=el;
+  var b=barraDistrib();
+  b.style.display='flex';
+  var r=el.getBoundingClientRect();
+  var top=r.top+window.scrollY-b.offsetHeight-6;
+  if(top < window.scrollY+4) top=r.bottom+window.scrollY+6;
+  var left=r.left+window.scrollX;
+  var tope=window.scrollX+document.documentElement.clientWidth-b.offsetWidth-8;
+  if(left>tope) left=tope;
+  if(left<8) left=8;
+  b.style.top=top+'px'; b.style.left=left+'px';
+}
+function dejaDistrib(){
+  setTimeout(function(){
+    var a=document.activeElement;
+    if(a&&a.classList&&a.classList.contains('distrib-cell')) return;
+    var b=document.getElementById('fmt-distrib');
+    if(b) b.style.display='none';
+    _celdaDistrib=null;
+  },150);
+}
+
 function updateDistrib(sid,tid,idx,val){
   const s=sessions.find(s=>s.id===sid);if(!s)return;
   if(!s.taskData[tid])s.taskData[tid]={distrib:Array(6).fill('')};
   if(!s.taskData[tid].distrib)s.taskData[tid].distrib=Array(6).fill('');
-  s.taskData[tid].distrib[idx]=val;saveSessions();
+  s.taskData[tid].distrib[idx]=limpiaDistrib(val);saveSessions();
 }
 function updateObj(sid,tid,field,val){
   const s=sessions.find(s=>s.id===sid);if(!s)return;
@@ -1927,4 +2037,4 @@ function movPanel(abrir){
 })();
 </script>
 </body>
-</html>
+     </html>
