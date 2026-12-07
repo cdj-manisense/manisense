@@ -99,9 +99,9 @@ function rpc(nombre, args){
 // ── Estilos (prefijo oi-s-, no toca nada de la pantalla) ──────────────
 var CSS = ''
 + '.oi-s-velo{position:fixed;inset:0;z-index:99990;background:#0f1624;display:flex;'
-+   'align-items:center;justify-content:center;padding:18px;overflow:auto;'
++   'align-items:flex-start;justify-content:center;padding:18px;overflow:auto;'
 +   'font-family:"Segoe UI",system-ui,sans-serif;}'
-+ '.oi-s-caja{width:100%;max-width:380px;background:#1e2d40;border:1px solid rgba(200,168,75,.35);'
++ '.oi-s-caja{margin:auto;width:100%;max-width:380px;background:#1e2d40;border:1px solid rgba(200,168,75,.35);'
 +   'border-radius:10px;padding:26px 24px 22px;box-shadow:0 18px 50px rgba(0,0,0,.55);}'
 + '.oi-s-marca{font-family:"Barlow Condensed","Segoe UI",sans-serif;font-size:26px;font-weight:700;'
 +   'color:#C8A84B;letter-spacing:1.5px;text-transform:uppercase;line-height:1;margin:0 0 4px;text-align:center;}'
@@ -243,7 +243,8 @@ function pintaEntrar(){
   if(foco) foco.focus();
 }
 
-function pintaEspacios(lista){
+function ordenaEquipos(lista){var ORDEN=['querubin','prebenjamin','benjamin','alevin','infantil','cadete','juvenil','amateur','senior','veterano'];function st(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}function peso(e){var s=st(e&&(e.nombre||e.n||e.name));for(var i=0;i<ORDEN.length;i++){if(s.indexOf(ORDEN[i])>=0)return i;}return 99;}return (lista||[]).slice().sort(function(a,b){var pa=peso(a),pb=peso(b);if(pa!==pb)return pa-pb;return st(a&&a.nombre).localeCompare(st(b&&b.nombre));});}
+function pintaEspacios(lista){ lista=ordenaEquipos(lista);
   ponEstilos();
   var c = velo();
   var h = cabecera() + '<div class="oi-s-av" id="oi-s-av"></div>'
