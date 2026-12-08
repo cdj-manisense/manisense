@@ -738,7 +738,7 @@ input[type=color]{width:34px;height:28px;padding:1px;border:1px solid var(--bord
       <optgroup label="ABP"><option value="ABP-OF">ABP · Ofensiva</option><option value="ABP-DEF">ABP · Defensiva</option></optgroup>
     </select>
     <span style="flex:1;"></span>
-    <button class="lib-btn" onclick="exportaTareas()" title="Guardar todas tus tareas en un fichero, como copia de seguridad o para pasarlas a otro ordenador" style="cursor:pointer;white-space:nowrap;">⬇ Exportar</button>
+    <button class="lib-btn" id="btn-exportar" onclick="exportaTareas()" title="Guardar tus tareas en un fichero. Si has marcado alguna, guarda sólo esas; si no, todas" style="cursor:pointer;white-space:nowrap;">⬇ Exportar todas</button>
     <button class="lib-btn" onclick="pideImportar()" title="Añadir tareas desde un .json, un .pptx de PowerPoint o un .zip" style="cursor:pointer;white-space:nowrap;">⬆ Importar</button>
     <button class="lib-btn" id="btn-imp-pdf" onclick="imprimeMarcadas()" title="Imprimir o guardar en PDF las tareas que hayas marcado" style="cursor:pointer;white-space:nowrap;">🖨 Imprimir (0)</button>
     <button class="lib-btn" id="btn-quita-marcas" onclick="quitaMarcas()" title="Desmarcar todas" style="cursor:pointer;white-space:nowrap;display:none;">Quitar marcas</button>
@@ -3786,6 +3786,12 @@ function cuentaMarcas(){
     b.style.borderColor = n?'var(--gold)':'var(--border)';
     b.style.color = n?'var(--gold)':'var(--text)';
   }
+  const x=document.getElementById('btn-exportar');
+  if(x){
+    x.textContent = n ? ('⬇ Exportar ('+n+')') : '⬇ Exportar todas';
+    x.style.borderColor = n?'var(--gold)':'var(--border)';
+    x.style.color = n?'var(--gold)':'var(--text)';
+  }
   if(q) q.style.display = n?'':'none';
 }
 
@@ -3914,16 +3920,23 @@ function limpiaImpresion(){
 }
 window.addEventListener('afterprint', limpiaImpresion);
 
+// Exporta las tareas MARCADAS (las mismas casillas que usa Imprimir).
+// Si no hay ninguna marcada, exporta todas: así quien sólo quiera su copia
+// de seguridad sigue dándole a un botón y ya está.
 function exportaTareas(){
   if(!tasks.length){ notify('No hay tareas que exportar', true); return; }
+  const marc=tareasMarcadas();
+  const lista=marc.length?marc:tasks;
+  const soloAlgunas=marc.length>0 && marc.length<tasks.length;
   const hoy=new Date().toISOString().slice(0,10);
-  const txt=JSON.stringify(tasks, null, 1);
+  const txt=JSON.stringify(lista, null, 1);
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([txt], {type:'application/json'}));
-  a.download='tareas-el-once-inicial-'+hoy+'.json';
+  a.download='tareas-el-once-inicial'+(soloAlgunas?'-seleccion':'')+'-'+hoy+'.json';
   document.body.appendChild(a); a.click();
   setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 400);
-  notify('⬇ '+tasks.length+(tasks.length===1?' tarea guardada':' tareas guardadas'));
+  notify('⬇ '+lista.length+(lista.length===1?' tarea guardada':' tareas guardadas')
+    +(marc.length?' (las marcadas)':' (todas)'));
 }
 
 function pideImportar(){ document.getElementById('file-tareas').click(); }
@@ -4870,4 +4883,4 @@ window.addEventListener('load',aplicaCampoDelEquipo);
 
 </script>
 </body>
-</html>
+     </html>
