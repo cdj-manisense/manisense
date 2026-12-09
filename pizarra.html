@@ -3227,6 +3227,81 @@ function saveTask(){
   renderLib();renderMDJ();notify('✓ Tarea guardada');
 }
 function newTask(){tid=null;ponCampo(CAMPO_POR_DEFECTO,true);ELS=[];LINES=[];selEl=null;selLine=null;selGroup=[];selGroupLines=[];iP=[];iS=[];iP_fromMDJ=new Set();iS_fromMDJ=new Set();['task-name','socio','desarrollo','rol-e','rol-e2','rol-pf','rol-ep','esp-w','esp-h'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});document.getElementById('fase-p').value='';document.getElementById('fase-s').value='';fsManual=false;document.getElementById('socio-prev').textContent='—';document.querySelectorAll('#twrap .tchip').forEach(c=>c.classList.remove('sel'));['mat-goal','mat-mini','mat-cone','mat-pole','mat-ball','mat-vest'].forEach(id=>{const el=document.getElementById(id);if(el)el.checked=false;});renderII('p');renderII('s');extraRoles=[];renderExtraRoles();document.getElementById('punt-list').innerHTML='';addPunt();document.getElementById('var-list').innerHTML='';addVar();updPct(70);document.getElementById('pslider').value=70;closeProps();render();notify('Nueva tarea lista');}
+// Tamaño de fábrica de las piezas que ocupan sitio de verdad en el campo,
+// copiado de lo que dibuja cada una. Sirve para que al encajar una tarea
+// escalen también las que nunca se redimensionaron.
+const TAM_FABRICA={
+  'zone':{zw:80,zh:60},
+  'goal-big':{gw:70,gh:28},
+  'goal-mini':{gw:36,gh:15},
+  'hurdle-s':{gw:30,gh:14},
+  'hurdle-l':{gw:30,gh:14},
+  'ladder':{gw:28,gh:80},
+  'hoop':{size:22},
+  'ball':{size:9},
+  'cone':{size:9},
+  'cone-flat':{size:12,sizeY:7}
+};
+// ── Encajar una tarea guardada en el campo de AHORA ─────────────────
+// Las piezas se guardan en píxeles del lienzo donde se dibujaron. Si la tarea
+// se abre en otra ventana, en otra pantalla o en la otra app, el campo ya no
+// mide lo mismo y las piezas caen fuera de su sitio: una que estaba en el
+// punto de penalti aparecía a media banda, y las de la derecha se salían del
+// campo. Aquí se recolocan en proporción al campo, que es lo único que no
+// cambia de una pantalla a otra.
+function campoGuardado(t){
+  if(t && t.campoR && t.campoR.w>1 && t.campoR.h>1){
+    return {x:t.campoR.x, y:t.campoR.y, w:t.campoR.w, h:t.campoR.h};
+  }
+  // Tareas guardadas antes de que se apuntara el rectángulo del campo: se
+  // reconstruye con el mismo cálculo del editor a partir del lienzo.
+  if(t && t.canvasW>1 && t.canvasH>1){
+    const ratio=campoM(t.campo).L/campoM(t.campo).A, PAD=30;
+    const avW=Math.max(1,t.canvasW-PAD*2), avH=Math.max(1,t.canvasH-PAD*2);
+    let w,h;
+    if(avW/avH>=ratio){ h=avH; w=h*ratio; } else { w=avW; h=w/ratio; }
+    return {x:(t.canvasW-w)/2, y:(t.canvasH-h)/2, w:w, h:h};
+  }
+  return null;
+}
+function encajaEnCampo(t){
+  const antes=campoGuardado(t);
+  if(!antes) return;
+  const ahora=fieldRect();
+  // Si el lienzo aún no está montado, mejor no tocar nada que estropear la tarea.
+  if(!(ahora.w>50 && ahora.h>50)) return;
+  // De apaisado a de pie no es escalar, es girar: eso no se toca aquí.
+  if((antes.w>antes.h) !== (ahora.w>ahora.h)) return;
+  const kx=ahora.w/antes.w, ky=ahora.h/antes.h;
+  if(Math.abs(kx-1)<0.002 && Math.abs(ky-1)<0.002 &&
+     Math.abs(antes.x-ahora.x)<1 && Math.abs(antes.y-ahora.y)<1) return;
+  // Para los tamaños, un solo factor: con dos, los círculos saldrían ovalados.
+  const k=(kx+ky)/2;
+  const fx=v=>ahora.x+(v-antes.x)*kx;
+  const fy=v=>ahora.y+(v-antes.y)*ky;
+  ELS.forEach(e=>{
+    if(typeof e.x==='number') e.x=fx(e.x);
+    if(typeof e.y==='number') e.y=fy(e.y);
+    // Una pieza que nunca se redimensionó no guarda su tamaño: se dibuja con
+    // el de fábrica. Si sólo se escalara lo guardado, en un campo más pequeño
+    // una portería sin tocar saldría enorme al lado de una redimensionada. Se
+    // le pone aquí el de fábrica y ya escala como las demás. Jugadores, conos
+    // de equipo, picas y etiquetas no entran: son iconos de tamaño fijo, se
+    // dibujan igual en cualquier campo para que se sigan leyendo.
+    const d=TAM_FABRICA[e.type];
+    if(d){ for(const p in d){ if(typeof e[p]!=='number') e[p]=d[p]; } }
+    if(typeof e.zw==='number') e.zw*=kx;
+    if(typeof e.zh==='number') e.zh*=ky;
+    if(typeof e.gw==='number') e.gw*=kx;
+    if(typeof e.gh==='number') e.gh*=ky;
+    if(typeof e.size==='number') e.size*=k;
+    if(typeof e.sizeY==='number') e.sizeY*=k;
+  });
+  LINES.forEach(l=>{
+    l.x1=fx(l.x1); l.y1=fy(l.y1); l.x2=fx(l.x2); l.y2=fy(l.y2);
+  });
+}
+
 function loadTask(t){
   // El campo de la tarea. Las de antes no lo traen: son de F11.
   ponCampo((t&&t.campo)||'f11',true);
@@ -3268,7 +3343,9 @@ function loadTask(t){
   if(fp||fs)renderMDJ();
   // Switch to editor THEN render canvas
   sv('editor');
-  setTimeout(()=>render(),50);
+  // El encaje va DESPUES de enseñar el editor: hasta que no se ve, el
+  // lienzo puede medir cero y el campo de ahora no valdría.
+  setTimeout(()=>{ encajaEnCampo(t); render(); },50);
   notify('✓ Tarea cargada');
 }
 window.loadTaskById=function(id){
