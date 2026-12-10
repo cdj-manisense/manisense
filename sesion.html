@@ -994,8 +994,19 @@ const ATT_NEXT={'E':'L','L':'En','En':'P','P':'RA','RA':'E2','E2':'E'};
 let sessions=JSON.parse(localStorage.getItem('pz_sessions')||'[]');
 let tasks=JSON.parse(localStorage.getItem('pz_tasks_v3')||'[]');
 let curSessionId=null;
-let players=JSON.parse(localStorage.getItem('pz_players')||
-  JSON.stringify(Array.from({length:24},(_,i)=>({num:i+1,name:''}))));
+// Las plantillas viejas traen los 24 huecos con los que arrancaba la app: se
+// limpian al cargar, no sólo al guardar, para que no haya que abrir la
+// ventana de la plantilla equipo por equipo. Al escribirlas limpias, la
+// versión de la nube se arregla sola.
+function limpiaPlantilla(l){
+  return ordenaPorDorsal((Array.isArray(l)?l:[]).filter(p=>String(p&&p.name||'').trim()));
+}
+let players=limpiaPlantilla(JSON.parse(localStorage.getItem('pz_players')||'[]'));
+try{
+  const crudo=JSON.parse(localStorage.getItem('pz_players')||'[]');
+  if(Array.isArray(crudo) && crudo.length!==players.length)
+    localStorage.setItem('pz_players',JSON.stringify(players));
+}catch(e){}
 
 let plNombre=localStorage.getItem('pz_plantilla_nombre')||'';
 function saveSessions(){localStorage.setItem('pz_sessions',JSON.stringify(sessions));}
@@ -1024,6 +1035,9 @@ function capJugadores(){
 function abrePlantilla(){
   document.getElementById('pl-nombre').value=plNombre||'';
   plBorrador=players.map(p=>({num:p.num,name:p.name||''}));
+  // Con la lista vacía se ponen 24 huecos numerados para ir escribiendo
+  // encima. Los que se queden sin nombre no se guardan.
+  if(!plBorrador.length) plBorrador=Array.from({length:24},(_,i)=>({num:i+1,name:''}));
   // Clubes de Captación, los que más fichas tienen primero
   const cuenta={};
   capJugadores().forEach(j=>{ const e=(j.eq||'').trim(); if(e&&e!=='—') cuenta[e]=(cuenta[e]||0)+1; });
@@ -1455,7 +1469,9 @@ function renderSession(s){
   <div class="att-grid" id="att-${s.id}"></div>`;
   page1.appendChild(attBlock);
   const ag=attBlock.querySelector('#att-'+s.id);
-  jugSes.forEach(p=>{
+  // Una sesión guardada hace meses puede llevar huecos en su copia de la
+  // plantilla: no se tocan, simplemente no se pintan.
+  jugSes.filter(p=>String(p&&p.name||'').trim()).forEach(p=>{
     const st=(s.attendance&&s.attendance[p.num])||'E';
     const cell=document.createElement('div');cell.className='att-player';
     cell.innerHTML=`<span class="att-num">${p.num}</span>
