@@ -1097,10 +1097,24 @@ function plTraeDeCaptacion(){
     document.getElementById('pl-nombre').value=club;
   plPinta();
 }
+// Ordena por dorsal: primero los numéricos de menor a mayor, y detrás los
+// que lleven letras. Se usa igual en la planilla y en la pantalla de datos.
+function ordenaPorDorsal(lista){
+  return lista.slice().sort(function(a,b){
+    const na=parseInt(a.num,10), nb=parseInt(b.num,10);
+    if(!isNaN(na) && !isNaN(nb)) return na-nb;
+    if(!isNaN(na)) return -1;
+    if(!isNaN(nb)) return 1;
+    return String(a.num||'').localeCompare(String(b.num||''));
+  });
+}
 function plGuarda(){
-  const lista=plBorrador
+  // Un dorsal sin nombre no es un jugador: son los huecos que quedan al
+  // empezar la lista. Si se guardaran, saldrían en la asistencia y en la
+  // pantalla de datos como fichas vacías.
+  const lista=ordenaPorDorsal(plBorrador
     .map(p=>({num:(String(p.num).trim()||''), name:String(p.name||'').trim(), pos:p.pos||''}))
-    .filter(p=>p.num!=='' || p.name!=='');
+    .filter(p=>p.name!==''));
   const nums=lista.map(p=>String(p.num));
   const rep=nums.filter((x,i)=>x&&nums.indexOf(x)!==i);
   if(rep.length && !confirm('Hay dorsales repetidos ('+[...new Set(rep)].join(', ')+'). ¿Guardar igual?')) return;
