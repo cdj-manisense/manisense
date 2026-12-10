@@ -96,6 +96,10 @@ input.val{background:transparent;border:0;width:100%;box-sizing:border-box;font-
   font-size:12px;color:var(--text);outline:none;letter-spacing:.5px;}
 input.val::placeholder{color:var(--text3);font-style:italic;letter-spacing:0;}
 input.val.mal{color:#e05252;}
+/* Campos dentro de las ventanas (plantilla, partidos): ahi si tienen que
+   verse como cajas, porque no estan sobre una fila de tabla. */
+.mdl input.val, .mdl select.val{background:rgba(255,255,255,0.05);border:1px solid var(--border);border-radius:4px;padding:5px 8px;}
+.mdl .mf{margin-bottom:10px;}
 
 /* Cabecera de la ficha */
 .cab{display:grid;grid-template-columns:130px 1fr;gap:12px;align-items:stretch;margin-bottom:12px;}
@@ -315,7 +319,10 @@ table.t td .val{min-height:28px;}
 <div id="app">
   <div id="panel">
     <div class="panel-hdr"><span id="pl-nombre">Plantilla</span><span id="pl-cuantos" style="color:var(--text3);font-weight:400;">0</span></div>
-    <button class="btn btn-ghost no-print" onclick="abreEquipo()" style="margin:0 10px 8px;">☰ Informe del equipo</button>
+    <div class="no-print" style="display:flex;gap:6px;margin:0 10px 8px;">
+      <button class="btn btn-ghost" onclick="abrePlantilla()" style="flex:1;">✎ Plantilla</button>
+      <button class="btn btn-ghost" onclick="abreEquipo()" style="flex:1;">☰ Informe</button>
+    </div>
     <input type="text" id="buscador" placeholder="Buscar jugador…" oninput="pintaLista(this.value)">
     <div id="lista"></div>
   </div>
@@ -791,6 +798,142 @@ function resumenEntrenos(p){
   r.pct = r.total? Math.round((r.porEstado.E||0)/r.total*100) : 0;
   return r;
 }
+// ══════════ LA PLANTILLA, TAMBIÉN DESDE AQUÍ ══════════
+// La misma ventana que la planilla de sesión, para no tener que cambiar de
+// pantalla sólo para añadir un jugador. Escribe en `pz_players`, que es de
+// donde leen las dos.
+let plB=[];
+function ordenaPorDorsal(lista){
+  return lista.slice().sort(function(a,b){
+    const na=parseInt(a.num,10), nb=parseInt(b.num,10);
+    if(!isNaN(na) && !isNaN(nb)) return na-nb;
+    if(!isNaN(na)) return -1;
+    if(!isNaN(nb)) return 1;
+    return String(a.num||'').localeCompare(String(b.num||''));
+  });
+}
+function capJugadores(){
+  try{ const a=JSON.parse(localStorage.getItem('oi_jugadores_v1')||'[]'); return Array.isArray(a)?a:[]; }
+  catch(e){ return []; }
+}
+function abrePlantilla(){
+  plB=jugadores.map(p=>({num:p.num, name:p.name||'', pos:p.pos||'', id:p.id}));
+  // El desplegable de Captación sólo se enseña si hay de dónde traer: en la
+  // app del club no existe esa pantalla y saldría siempre vacío.
+  const cuenta={};
+  capJugadores().forEach(j=>{ const e=(j.eq||'').trim(); if(e&&e!=='\u2014') cuenta[e]=(cuenta[e]||0)+1; });
+  const clubes=Object.entries(cuenta).sort((a,b)=>b[1]-a[1]);
+  let c='<div class="mf" style="margin-bottom:10px;">'
+    +'<label style="font-size:10px;color:var(--text3);">Nombre de la plantilla</label><br>'
+    +'<input class="val" id="plm-nombre" style="width:100%;" placeholder="Ej: Benjam\u00edn A" value="'
+      +esc(localStorage.getItem('pz_plantilla_nombre')||'')+'"></div>';
+  if(clubes.length){
+    c+='<div class="mf" style="margin-bottom:10px;">'
+      +'<label style="font-size:10px;color:var(--text3);">Traer jugadores de Captaci\u00f3n</label><br>'
+      +'<div style="display:flex;gap:6px;"><select class="val" id="plm-club" style="flex:1;">'
+      +'<option value="">\u2014 Elige un club \u2014</option>'
+      +clubes.map(([k,n])=>'<option value="'+esc(k)+'">'+esc(k)+' ('+n+')</option>').join('')
+      +'</select><button class="btn" onclick="plmTrae()">\u2913 Traer</button></div></div>';
+  }
+  c+='<div style="font-size:10px;color:var(--text3);margin-bottom:4px;">'
+    +'Jugadores (<span id="plm-cuantos">0</span>). Los dorsales sin nombre no se guardan.</div>'
+    +'<div id="plm-lista" style="max-height:44vh;overflow-y:auto;border:1px solid var(--border);'
+    +'border-radius:4px;padding:6px;display:flex;flex-direction:column;gap:4px;"></div>'
+    +'<div style="display:flex;gap:6px;margin-top:8px;">'
+      +'<button class="btn btn-ghost" onclick="plmAnade()">+ A\u00f1adir jugador</button>'
+      +'<button class="btn btn-ghost" onclick="plmVacia()">Vaciar</button></div>'
+    +'<div style="display:flex;gap:8px;margin-top:12px;">'
+      +'<button class="btn" onclick="plmGuarda()">Guardar plantilla</button>'
+      +'<button class="btn btn-ghost" onclick="cierraMdl()">Cancelar</button></div>';
+  ponMdl('Plantilla del equipo', c);
+  plmPinta();
+}
+function plmPinta(){
+  const c=document.getElementById('plm-lista'); if(!c) return;
+  document.getElementById('plm-cuantos').textContent=plB.length;
+  if(!plB.length){
+    c.innerHTML='<div style="padding:14px;text-align:center;font-size:11px;color:var(--text3);">'
+      +'Sin jugadores todav\u00eda.</div>';
+    return;
+  }
+  c.innerHTML=plB.map(function(p,i){
+    return '<div style="display:flex;gap:6px;align-items:center;">'
+      +'<input class="val" style="width:48px;text-align:center;font-weight:700;" maxlength="3" value="'
+        +esc(p.num==null?'':p.num)+'" oninput="plmCampo('+i+',\'num\',this.value)">'
+      +'<input class="val" style="flex:1;" placeholder="Nombre del jugador" value="'
+        +esc(p.name||'')+'" oninput="plmCampo('+i+',\'name\',this.value)">'
+      +'<button class="btn btn-ghost" style="padding:4px 9px;" onclick="plmQuita('+i+')">\u2715</button>'
+      +'</div>';
+  }).join('');
+}
+function plmCampo(i,campo,v){ if(plB[i]) plB[i][campo]=v; }
+function plmQuita(i){ plB.splice(i,1); plmPinta(); }
+function plmAnade(){
+  const usados=plB.map(p=>parseInt(p.num,10)).filter(n=>!isNaN(n));
+  let n=1; while(usados.indexOf(n)>=0) n++;
+  plB.push({num:n,name:''}); plmPinta();
+}
+function plmVacia(){
+  if(!plB.length) return;
+  if(!confirm('\u00bfVaciar la lista de jugadores de la plantilla?')) return;
+  plB=[]; plmPinta();
+}
+function plmTrae(){
+  const sel=document.getElementById('plm-club'); if(!sel) return;
+  const club=sel.value;
+  if(!club){ avisa('Elige primero un club'); return; }
+  const norm=x=>sinTildes(String(x==null?'':x).replace(/\([^)]*\)\s*$/,'').replace(/\./g,''));
+  const suyos=capJugadores().filter(j=>norm(j.eq)===norm(club));
+  if(!suyos.length){ avisa('No hay jugadores de ese club'); return; }
+  const yaEstan=plB.map(p=>norm(p.name)).filter(Boolean);
+  const nuevos=suyos.filter(j=>yaEstan.indexOf(norm(j.n))<0);
+  if(!nuevos.length){ avisa('Ya est\u00e1n todos en la plantilla'); return; }
+  plB=plB.filter(p=>String(p.name||'').trim());
+  const usados=plB.map(p=>parseInt(p.num,10)).filter(n=>!isNaN(n));
+  let n=1;
+  nuevos.forEach(function(j){
+    while(usados.indexOf(n)>=0) n++;
+    usados.push(n);
+    plB.push({num:n, name:String(j.n||'').trim()});
+    n++;
+  });
+  const cn=document.getElementById('plm-nombre');
+  if(cn && !cn.value.trim()) cn.value=club;
+  plmPinta();
+}
+function plmGuarda(){
+  // Un dorsal sin nombre no es un jugador: son los huecos de empezar la
+  // lista. Si se guardaran, saldrían aquí y en la asistencia como fichas
+  // vacías. Lo que queda se ordena por dorsal.
+  const lista=ordenaPorDorsal(plB
+    .map(p=>({num:String(p.num==null?'':p.num).trim(), name:String(p.name||'').trim(),
+              pos:p.pos||'', id:p.id}))
+    .filter(p=>p.name!==''));
+  const nums=lista.map(p=>String(p.num));
+  const rep=nums.filter((x,i)=>x&&nums.indexOf(x)!==i);
+  if(rep.length && !confirm('Hay dorsales repetidos ('+[...new Set(rep)].join(', ')+'). \u00bfGuardar igual?')) return;
+  // El identificador se conserva: si no, cada jugador perdería su ficha al
+  // corregirle el nombre o el dorsal.
+  jugadores=lista.map(function(p){
+    const o={num:(isNaN(parseInt(p.num,10))?p.num:parseInt(p.num,10)), name:p.name, pos:p.pos};
+    o.id = p.id || ('j'+Math.random().toString(36).slice(2,9));
+    return o;
+  });
+  localStorage.setItem('pz_players',JSON.stringify(jugadores));
+  localStorage.setItem('pz_plantilla_nombre',(document.getElementById('plm-nombre').value||'').trim());
+  cargaPlantilla();
+  pintaLista(document.getElementById('buscador').value);
+  if(actual && !jugadores.some(j=>j.id===actual)){
+    actual=null;
+    document.getElementById('hoja').style.display='none';
+    document.getElementById('vacio').style.display='';
+    const bi=document.getElementById('btn-imp'); if(bi) bi.style.display='none';
+  } else if(vistaEquipo){ pintaEquipo(); }
+  else if(actual){ pintaFicha(); }
+  cierraMdl();
+  avisa('Plantilla guardada');
+}
+
 // ══════════ INFORME DEL EQUIPO ══════════
 // Una hoja con toda la plantilla de un vistazo: minutos, convocatorias y
 // asistencia a los entrenamientos. Sale de los mismos resumenes que usa la
