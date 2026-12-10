@@ -366,9 +366,14 @@ function sinTildes(x){ return String(x==null?'':x).normalize('NFD').replace(/[̀
 // jugador se le pone un id estable la primera vez, para que su
 // ficha no se pierda si le cambias el dorsal o corriges el nombre.
 function cargaPlantilla(){
-  jugadores = lee('pz_players',[]) || [];
-  if(!Array.isArray(jugadores)) jugadores=[];
-  let nuevos=false;
+  const crudo = lee('pz_players',[]) || [];
+  // Los dorsales sin nombre son los huecos con los que arrancaba la app. Se
+  // quitan al cargar, no sólo al guardar, para no tener que abrir la ventana
+  // de la plantilla equipo por equipo.
+  jugadores = Array.isArray(crudo)
+    ? ordenaPorDorsal(crudo.filter(p=>String(p&&p.name||'').trim()))
+    : [];
+  let nuevos = Array.isArray(crudo) && crudo.length!==jugadores.length;
   jugadores.forEach(p=>{ if(!p.id){ p.id='j'+Math.random().toString(36).slice(2,9); nuevos=true; } });
   if(nuevos) localStorage.setItem('pz_players',JSON.stringify(jugadores));
   const nom=localStorage.getItem('pz_plantilla_nombre')||'';
@@ -818,6 +823,9 @@ function capJugadores(){
 }
 function abrePlantilla(){
   plB=jugadores.map(p=>({num:p.num, name:p.name||'', pos:p.pos||'', id:p.id}));
+  // Con la lista vacía se ponen 24 huecos numerados para ir escribiendo
+  // encima. Los que se queden sin nombre no se guardan.
+  if(!plB.length) plB=Array.from({length:24},(_,i)=>({num:i+1,name:''}));
   // El desplegable de Captación sólo se enseña si hay de dónde traer: en la
   // app del club no existe esa pantalla y saldría siempre vacío.
   const cuenta={};
