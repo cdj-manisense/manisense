@@ -102,6 +102,24 @@
 .att-player{display:flex;align-items:center;gap:4px;background:#f8f9fc;border:1px solid rgba(255,255,255,0.06);border-radius:3px;padding:3px 5px;}
 .att-num{font-size:9px;font-weight:700;color:var(--gold);min-width:14px;font-family:'Barlow Condensed',sans-serif;}
 .att-name{font-size:9px;color:var(--text);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* Barra de desplazamiento bien visible: con un raton sin rueda, o si el
+   trackpad no responde, hay que poder arrastrarla con el dedo. */
+/* Chrome y Edge: barra ancha y dorada. Las dos lineas de abajo son para
+   Firefox, y van dentro del @supports porque si se le dan tambien a Chrome,
+   Chrome deja de hacer caso al ancho de aqui y vuelve a pintarla fina. */
+@supports not selector(::-webkit-scrollbar){
+  *{scrollbar-width:auto;scrollbar-color:#8a7430 rgba(255,255,255,0.07);}
+}
+::-webkit-scrollbar{width:14px;height:14px;}
+::-webkit-scrollbar-track{background:rgba(255,255,255,0.07);border-radius:7px;}
+::-webkit-scrollbar-thumb{background:#8a7430;border:3px solid transparent;
+  background-clip:content-box;border-radius:7px;}
+::-webkit-scrollbar-thumb:hover{background:var(--gold);border:3px solid transparent;
+  background-clip:content-box;}
+/* Las opciones de un desplegable las dibuja el sistema y no heredan el color
+   del campo: se les pone el suyo para que se lean sin tener que elegirlas. */
+select option{background:#13203a;color:#ddd8cc;}
+select option:checked{background:#1B2A6B;color:#fff;}
 .att-status{font-size:8px;font-weight:700;border-radius:2px;padding:1px 4px;cursor:pointer;font-family:'Barlow Condensed',sans-serif;transition:all .15s;}
 .att-status:hover{outline:1px solid rgba(255,255,255,0.6);outline-offset:1px;}
 #est-menu{position:fixed;z-index:200;display:none;background:var(--bg2);border:1px solid var(--border2);
@@ -218,9 +236,8 @@
 .tpi-phase{font-size:9px;color:var(--text3);}
 
 /* Scrollbars */
-::-webkit-scrollbar{width:5px;}
-::-webkit-scrollbar-track{background:transparent;}
-::-webkit-scrollbar-thumb{background:rgba(200,168,75,0.2);border-radius:3px;}
+/* La barra de desplazamiento la define el bloque de mas arriba (ancha y
+   dorada). Aqui estaba la version fina y casi transparente de antes. */
 
 /* Session content padding */
 #sess-content{padding:14px 20px;}
@@ -1058,7 +1075,7 @@ function plPinta(){
     row.style.cssText='display:flex;gap:6px;align-items:center;';
     row.innerHTML=`<input type="text" value="${String(p.num==null?'':p.num).replace(/"/g,'&quot;')}" maxlength="3"
         style="width:46px;text-align:center;background:rgba(255,255,255,0.05);border:1px solid var(--border);border-radius:4px;padding:5px;font-size:12px;color:var(--text);font-weight:700;"
-        oninput="plCampo(${i},'num',this.value)"/>
+        oninput="plCampo(${i},'num',this.value)" onchange="plOrdena()"/>
       <input type="text" value="${String(p.name||'').replace(/"/g,'&quot;')}" placeholder="Nombre del jugador"
         style="flex:1;background:rgba(255,255,255,0.05);border:1px solid var(--border);border-radius:4px;padding:5px 8px;font-size:12px;color:var(--text);"
         oninput="plCampo(${i},'name',this.value)"/>
@@ -1068,6 +1085,9 @@ function plPinta(){
   if(!plBorrador.length) c.innerHTML='<div style="padding:14px;text-align:center;font-size:11px;color:var(--text3);">Sin jugadores. Tráelos de Captación o añádelos a mano.</div>';
 }
 function plCampo(i,campo,v){ if(plBorrador[i]) plBorrador[i][campo]=v; }
+// Al salir de la casilla del dorsal, la lista se recoloca sola. No se hace
+// mientras escribes: con un 1 a medio teclear saltaria de sitio a cada letra.
+function plOrdena(){ plBorrador=ordenaPorDorsal(plBorrador); plPinta(); }
 function plQuita(i){ plBorrador.splice(i,1); plPinta(); }
 function plAnade(){
   const usados=plBorrador.map(p=>parseInt(p.num,10)).filter(n=>!isNaN(n));
