@@ -98,8 +98,31 @@ input.val::placeholder{color:var(--text3);font-style:italic;letter-spacing:0;}
 input.val.mal{color:#e05252;}
 /* Campos dentro de las ventanas (plantilla, partidos): ahi si tienen que
    verse como cajas, porque no estan sobre una fila de tabla. */
-.mdl input.val, .mdl select.val{background:rgba(255,255,255,0.05);border:1px solid var(--border);border-radius:4px;padding:5px 8px;}
+.mdl input.val, .mdl select.val{background:#13203a;border:1px solid var(--border);border-radius:4px;padding:5px 8px;}
 .mdl .mf{margin-bottom:10px;}
+/* El fondo del desplegable tiene que ser OPACO: con un color translucido el
+   sistema pinta la lista desplegada sobre blanco y no se leia ninguna opcion
+   hasta que estaba elegida. Las opciones llevan su propio color, porque la
+   lista la dibuja el sistema y no hereda el del select. */
+.mdl select.val{color:var(--text);}
+.mdl select.val option{background:#13203a;color:#ddd8cc;}
+.mdl select.val option:checked{background:#1B2A6B;color:#fff;}
+
+/* Barra de desplazamiento bien visible: con un raton sin rueda, o si el
+   trackpad no responde, hay que poder arrastrarla con el dedo. */
+/* Chrome y Edge: barra ancha y dorada. Las dos lineas de abajo son para
+   Firefox, y van dentro del @supports porque si se le dan tambien a Chrome,
+   Chrome deja de hacer caso al ancho de aqui y vuelve a pintarla fina. */
+@supports not selector(::-webkit-scrollbar){
+  *{scrollbar-width:auto;scrollbar-color:#8a7430 rgba(255,255,255,0.07);}
+}
+::-webkit-scrollbar{width:14px;height:14px;}
+::-webkit-scrollbar-track{background:rgba(255,255,255,0.07);border-radius:7px;}
+::-webkit-scrollbar-thumb{background:#8a7430;border:3px solid transparent;
+  background-clip:content-box;border-radius:7px;}
+::-webkit-scrollbar-thumb:hover{background:var(--gold);border:3px solid transparent;
+  background-clip:content-box;}
+@media print{ ::-webkit-scrollbar{display:none;} }
 
 /* Cabecera de la ficha */
 .cab{display:grid;grid-template-columns:130px 1fr;gap:12px;align-items:stretch;margin-bottom:12px;}
@@ -165,9 +188,8 @@ table.t td .val{min-height:28px;}
   opacity:0;pointer-events:none;transition:opacity .25s;z-index:300;}
 #aviso.ver{opacity:1;}
 
-::-webkit-scrollbar{width:6px;height:6px;}
-::-webkit-scrollbar-track{background:transparent;}
-::-webkit-scrollbar-thumb{background:rgba(200,168,75,0.2);border-radius:3px;}
+/* La barra de desplazamiento la define el bloque de mas arriba (ancha y
+   dorada). Aqui estaba la version fina y casi transparente de antes. */
 
 /* ══════════ IMPRESIÓN — A4 horizontal, 2 páginas ══════════ */
 @media print{
@@ -470,7 +492,8 @@ function tieneAlgo(id){
 function pintaLista(filtro){
   const c=document.getElementById('lista'); c.innerHTML='';
   const f=sinTildes(filtro||'');
-  const vis=jugadores.filter(p=>!f || sinTildes(p.name).indexOf(f)>=0 || String(p.num).indexOf(f)>=0);
+  // Por dorsal siempre, venga como venga la lista (tambien si llega de la nube).
+  const vis=ordenaPorDorsal(jugadores.filter(p=>!f || sinTildes(p.name).indexOf(f)>=0 || String(p.num).indexOf(f)>=0));
   if(!jugadores.length){
     c.innerHTML='<div style="padding:16px 10px;text-align:center;font-size:11px;color:var(--text3);line-height:1.6;">'
       +'No hay plantilla.<br>Cárgala desde la <a href="sesion.html" style="color:var(--gold);">planilla de sesión</a>.</div>';
@@ -847,8 +870,10 @@ function abrePlantilla(){
     +'Jugadores (<span id="plm-cuantos">0</span>). Los dorsales sin nombre no se guardan.</div>'
     +'<div id="plm-lista" style="max-height:44vh;overflow-y:auto;border:1px solid var(--border);'
     +'border-radius:4px;padding:6px;display:flex;flex-direction:column;gap:4px;"></div>'
-    +'<div style="display:flex;gap:6px;margin-top:8px;">'
+    +'<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">'
       +'<button class="btn btn-ghost" onclick="plmAnade()">+ A\u00f1adir jugador</button>'
+      +(hayActasConDorsal()?'<button class="btn btn-ghost" onclick="plmDorsalesDelActa()" '
+        +'title="Copia a cada jugador el dorsal que le pone el acta">\u2913 Dorsales del acta</button>':'')
       +'<button class="btn btn-ghost" onclick="plmVacia()">Vaciar</button></div>'
     +'<div style="display:flex;gap:8px;margin-top:12px;">'
       +'<button class="btn" onclick="plmGuarda()">Guardar plantilla</button>'
@@ -867,7 +892,8 @@ function plmPinta(){
   c.innerHTML=plB.map(function(p,i){
     return '<div style="display:flex;gap:6px;align-items:center;">'
       +'<input class="val" style="width:48px;text-align:center;font-weight:700;" maxlength="3" value="'
-        +esc(p.num==null?'':p.num)+'" oninput="plmCampo('+i+',\'num\',this.value)">'
+        +esc(p.num==null?'':p.num)+'" oninput="plmCampo('+i+',\'num\',this.value)"'
+      +' onchange="plmOrdena()">'
       +'<input class="val" style="flex:1;" placeholder="Nombre del jugador" value="'
         +esc(p.name||'')+'" oninput="plmCampo('+i+',\'name\',this.value)">'
       +'<button class="btn btn-ghost" style="padding:4px 9px;" onclick="plmQuita('+i+')">\u2715</button>'
@@ -875,6 +901,9 @@ function plmPinta(){
   }).join('');
 }
 function plmCampo(i,campo,v){ if(plB[i]) plB[i][campo]=v; }
+// Al salir de la casilla del dorsal, la lista se recoloca sola. No se hace
+// mientras escribes: con un 1 a medio teclear saltaria de sitio a cada letra.
+function plmOrdena(){ plB=ordenaPorDorsal(plB); plmPinta(); }
 function plmQuita(i){ plB.splice(i,1); plmPinta(); }
 function plmAnade(){
   const usados=plB.map(p=>parseInt(p.num,10)).filter(n=>!isNaN(n));
@@ -909,6 +938,39 @@ function plmTrae(){
   if(cn && !cn.value.trim()) cn.value=club;
   plmPinta();
 }
+// Los dorsales de verdad estan en las actas de la RFEF: Captacion no guarda
+// dorsal y la pantalla de analisis los coge de aqui. Esto los copia a la
+// plantilla, emparejando por nombre con lo que diga el acta mas reciente.
+function hayActasConDorsal(){
+  return idsActas().some(function(id){
+    const p=partidos[id], eq=p&&p[p.nuestro];
+    return eq && (eq.jugadores||[]).some(j=>String(j.dorsal||'').trim());
+  });
+}
+function plmDorsalesDelActa(){
+  const ids=idsActas();
+  if(!ids.length){ avisa('No hay actas cargadas'); return; }
+  // De la mas reciente a la mas vieja, para que mande la ultima.
+  const porNombre={};
+  ids.slice().reverse().forEach(function(id){
+    const p=partidos[id], eq=p&&p[p.nuestro]; if(!eq) return;
+    (eq.jugadores||[]).forEach(function(j){
+      const d=String(j.dorsal||'').trim(); if(!d) return;
+      porNombre[sinTildes(j.nombre)]=d;
+      if(j.jid) porNombre['#'+j.jid]=d;
+    });
+  });
+  let n=0;
+  plB.forEach(function(p){
+    const d = (p.id && porNombre['#'+p.id]) || porNombre[sinTildes(p.name)];
+    if(d && String(p.num)!==String(d)){ p.num=d; n++; }
+  });
+  if(!n){ avisa('Ningun dorsal ha cambiado'); return; }
+  plB=ordenaPorDorsal(plB);
+  plmPinta();
+  avisa(n+(n===1?' dorsal tra\u00eddo del acta':' dorsales tra\u00eddos del acta'));
+}
+
 function plmGuarda(){
   // Un dorsal sin nombre no es un jugador: son los huecos de empezar la
   // lista. Si se guardaran, saldrían aquí y en la asistencia como fichas
