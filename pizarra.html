@@ -91,8 +91,23 @@ body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,san
 .panel-title{font-size:10px;font-weight:700;color:var(--gold);letter-spacing:1.2px;text-transform:uppercase;}
 .panel-close{display:none;background:none;border:none;color:var(--text2);cursor:pointer;font-size:20px;padding:0;line-height:1;}
 .panel-body{flex:1;min-height:0;overflow-y:auto;padding:8px;-webkit-overflow-scrolling:touch;}
-.panel-body::-webkit-scrollbar{width:3px;}
-.panel-body::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+/* Barra de desplazamiento bien visible: con un raton sin rueda, o si el
+   trackpad no responde, hay que poder arrastrarla con el dedo. Las dos
+   lineas del @supports son para Firefox, y van ahi porque si se le dan
+   tambien a Chrome, Chrome deja de hacer caso al ancho de abajo. */
+@supports not selector(::-webkit-scrollbar){
+  *{scrollbar-width:auto;scrollbar-color:#8a7430 rgba(255,255,255,0.07);}
+}
+::-webkit-scrollbar{width:14px;height:14px;}
+::-webkit-scrollbar-track{background:rgba(255,255,255,0.07);border-radius:7px;}
+::-webkit-scrollbar-thumb{background:#8a7430;border:3px solid transparent;
+  background-clip:content-box;border-radius:7px;}
+::-webkit-scrollbar-thumb:hover{background:var(--gold);border:3px solid transparent;
+  background-clip:content-box;}
+/* Las opciones de un desplegable las dibuja el sistema y no heredan el color
+   del campo: se les pone el suyo para que se lean sin tener que elegirlas. */
+select option{background:#13203a;color:#ddd8cc;}
+select option:checked{background:#1B2A6B;color:#fff;}
 /* DRAWER OVERLAY */
 /* Girar y ampliar la vista se añadieron para el móvil: con ratón el campo
    entra entero y tumbado, que es como se guarda. Dejando esos cinco
