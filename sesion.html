@@ -102,6 +102,10 @@
 .att-player{display:flex;align-items:center;gap:4px;background:#f8f9fc;border:1px solid rgba(255,255,255,0.06);border-radius:3px;padding:3px 5px;}
 .att-num{font-size:9px;font-weight:700;color:var(--gold);min-width:14px;font-family:'Barlow Condensed',sans-serif;}
 .att-name{font-size:9px;color:var(--text);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* Recuento de la cabecera de asistencia */
+.att-total{font-size:10px;color:var(--gold);font-weight:700;margin-left:8px;letter-spacing:0;}
+.att-n{font-size:9px;font-weight:700;color:#1B2A6B;background:rgba(27,42,107,0.10);border-radius:3px;
+  padding:0 4px;min-width:14px;text-align:center;}
 /* Barra de desplazamiento bien visible: con un raton sin rueda, o si el
    trackpad no responde, hay que poder arrastrarla con el dedo. */
 /* Chrome y Edge: barra ancha y dorada. Las dos lineas de abajo son para
@@ -1544,11 +1548,13 @@ function renderSession(s){
   const attBlock=document.createElement('div');attBlock.className='att-block';
   const jugSes=plDe(s);
   attBlock.innerHTML=`<div class="att-title">Asistencia${(s.plantilla||plNombre)?' · '+(s.plantilla||plNombre):''}
+    <span class="att-total" id="att-tot-${s.id}"></span>
     <button class="btn btn-ghost no-print" onclick="plRefresca('${s.id}')" style="padding:2px 8px;font-size:9px;margin-left:8px;">↻ Usar la plantilla actual</button>
     <div style="margin-left:auto;display:flex;gap:5px;flex-wrap:wrap;">
       ${['E','L','En','P','RA','E2'].map(st=>`<div style="display:flex;align-items:center;gap:2px;">
         <span class="att-status att-${st}">${st}</span>
         <span style="font-size:9px;color:var(--text3);">${{E:'Asistencia',L:'Lesión',En:'Enfermo',P:'Permiso',RA:'Readaptando',E2:'Otro equipo'}[st]}</span>
+        <b class="att-n" data-att-n="${s.id}" data-st="${st}">0</b>
       </div>`).join('')}
     </div>
   </div>
@@ -1566,6 +1572,7 @@ function renderSession(s){
       <span class="att-status att-${st}" data-player="${String(p.num).replace(/"/g,'&quot;')}" onclick="abreEstado(event,this,'${s.id}')">${st}</span>`;
     ag.appendChild(cell);
   });
+  recuentaAsistencia(s.id, attBlock);
 
   // Tareas 1 y 2
   const row1=document.createElement('div');row1.className='print-tasks-row';
@@ -1817,6 +1824,30 @@ function abreEstado(ev,el,sid){
   m.style.left=Math.max(8,left)+'px';
   m.style.top=Math.max(8,top)+'px';
 }
+// Cuantos jugadores hay para la sesion y cuantos por cada estado. Se cuenta
+// sobre los chips pintados, no sobre s.attendance: asi cuadra siempre con lo
+// que se ve (los dorsales sin nombre no se pintan y no deben contar).
+function recuentaAsistencia(sid,raiz){
+  // raiz: cuando se llama justo al pintar, el bloque todavia no esta colgado
+  // del documento, asi que hay que buscar dentro de el.
+  const d=raiz||document;
+  const ag=d.querySelector('#att-'+sid)||document.getElementById('att-'+sid); if(!ag) return;
+  const c={};
+  ag.querySelectorAll('.att-status').forEach(function(ch){
+    const e=ch.textContent.trim(); c[e]=(c[e]||0)+1;
+  });
+  const tot=d.querySelector('#att-tot-'+sid)||document.getElementById('att-tot-'+sid);
+  if(tot){
+    const n=c.E||0;
+    tot.textContent='\u00b7 '+n+(n===1?' jugador para la sesi\u00f3n':' jugadores para la sesi\u00f3n');
+  }
+  d.querySelectorAll('[data-att-n="'+sid+'"]').forEach(function(el){
+    const st=el.getAttribute('data-st');
+    el.textContent=c[st]||0;
+    el.style.opacity=(c[st]||0)?'1':'0.35';
+  });
+}
+
 function ponEstado(c){
   if(!estChip||!estSid){ cierraEstado(); return; }
   const s=sessions.find(x=>x.id===estSid);
@@ -1827,6 +1858,7 @@ function ponEstado(c){
     estChip.className='att-status att-'+c;
     estChip.textContent=c;
     saveSessions();
+    recuentaAsistencia(estSid);
   }
   cierraEstado();
 }
