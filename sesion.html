@@ -702,7 +702,7 @@ select option:checked{background:#1B2A6B;color:#fff;}
 <div id="modal-overlay">
   <div id="modal">
     <div class="modal-hdr">
-      <span>Nueva Sesión</span>
+      <span id="modal-titulo">Nueva Sesión</span>
       <button class="btn btn-ghost" style="padding:4px 10px;" onclick="closeModal()">✕</button>
     </div>
     <div class="modal-body">
@@ -726,7 +726,7 @@ select option:checked{background:#1B2A6B;color:#fff;}
         <div class="mf"><label>Grupo material</label><input type="number" id="m-material" min="1" max="10" value="1"/></div>
         <div class="mf"><label>Partido / Rival</label><input type="text" id="m-rival" placeholder="Rival"/></div>
       </div>
-      <div class="mf">
+      <div class="mf" id="mf-tareas">
         <label>Tareas de la librería</label>
         <div class="task-pick-list" id="task-picker"></div>
         <div style="font-size:9px;color:var(--text3);margin-top:4px;">Selecciona hasta 4 tareas para esta sesión</div>
@@ -734,7 +734,7 @@ select option:checked{background:#1B2A6B;color:#fff;}
     </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
-      <button class="btn btn-gold" onclick="saveSession()">Crear Sesión</button>
+      <button class="btn btn-gold" id="btn-crear" onclick="guardaModal()">Crear Sesión</button>
     </div>
   </div>
 </div>
@@ -1197,10 +1197,75 @@ function renderSessionList(){
 }
 
 // ── MODAL ──
+// Cuando no es null, el modal esta editando esa sesion en vez de crear una.
+let editandoSesion=null;
+
+// Pone el valor en un desplegable aunque no sea una de sus opciones (una
+// sesion vieja puede llevar un dia o un campo que ya no esta en la lista).
+function ponSelect(id,v){
+  const sel=document.getElementById(id); if(!sel) return;
+  v=String(v==null?'':v);
+  if(v && !Array.from(sel.options).some(o=>o.value===v||o.text===v)){
+    const o=document.createElement('option'); o.textContent=v; sel.appendChild(o);
+  }
+  sel.value=v;
+}
+
+function modoModal(editando){
+  editandoSesion = editando || null;
+  document.getElementById('modal-titulo').textContent = editando?'Editar datos de la sesi\u00f3n':'Nueva Sesi\u00f3n';
+  document.getElementById('mf-tareas').style.display = editando?'none':'';
+  document.getElementById('btn-crear').textContent = editando?'Guardar cambios':'Crear Sesi\u00f3n';
+}
+
+// Cambiar numero, fecha y demas de una sesion ya creada. Reutiliza el mismo
+// formulario, sin la lista de tareas: las tareas se anaden y se quitan desde
+// la propia planilla.
+function editaSesion(id){
+  const s=sessions.find(x=>x.id===id); if(!s) return;
+  document.getElementById('m-num').value=s.num||'';
+  document.getElementById('m-date').value=s.date||'';
+  ponSelect('m-dia', s.dia);
+  document.getElementById('m-semana').value=s.semana||'';
+  document.getElementById('m-jornada').value=s.jornada||'';
+  ponSelect('m-campo', s.campo);
+  document.getElementById('m-material').value=s.material||'';
+  document.getElementById('m-rival').value=s.rival||'';
+  modoModal(id);
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function guardaModal(){
+  if(editandoSesion) guardaEdicionSesion(); else saveSession();
+}
+
+function guardaEdicionSesion(){
+  const s=sessions.find(x=>x.id===editandoSesion); if(!s){ closeModal(); return; }
+  s.num=parseInt(document.getElementById('m-num').value,10)||s.num;
+  s.date=document.getElementById('m-date').value;
+  s.dia=document.getElementById('m-dia').value;
+  s.semana=document.getElementById('m-semana').value;
+  s.jornada=document.getElementById('m-jornada').value;
+  s.campo=document.getElementById('m-campo').value;
+  s.material=document.getElementById('m-material').value;
+  s.rival=document.getElementById('m-rival').value;
+  saveSessions();
+  closeModal();
+  renderSessionList();
+  loadSession(s.id);
+}
+
 function openNewSession(){
+  modoModal(null);
   const nextNum=sessions.length?Math.max(...sessions.map(s=>s.num||0))+1:1;
   document.getElementById('m-num').value=nextNum;
   document.getElementById('m-date').value=new Date().toISOString().split('T')[0];
+  ponSelect('m-dia','');
+  document.getElementById('m-semana').value='';
+  document.getElementById('m-jornada').value='';
+  ponSelect('m-campo','');
+  document.getElementById('m-material').value='1';
+  document.getElementById('m-rival').value='';
   const picker=document.getElementById('task-picker');
   picker.innerHTML='';
   if(!tasks.length){
@@ -1470,6 +1535,7 @@ function renderSession(s){
         <div class="shf"><label>Grupo Mat.</label><div class="val">${s.material||'—'}</div></div>
         <div class="shf"><label>Rival</label><div class="val">${s.rival||'—'}</div></div>
       </div>
+      <button class="btn btn-ghost no-print" onclick="editaSesion('${s.id}')" style="flex-shrink:0;">✎ Editar datos</button>
       <button class="btn btn-ghost" onclick="deleteSession('${s.id}')" style="flex-shrink:0;">🗑 Eliminar</button>
     </div>`;
   page1.appendChild(hdrBlock);
