@@ -96,6 +96,22 @@ input.val{background:transparent;border:0;width:100%;box-sizing:border-box;font-
   font-size:12px;color:var(--text);outline:none;letter-spacing:.5px;}
 input.val::placeholder{color:var(--text3);font-style:italic;letter-spacing:0;}
 input.val.mal{color:#e05252;}
+/* Cuerpo tecnico */
+.ct-cab{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;}
+.ct-cab .mf label{display:block;font-size:9px;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--text3);margin-bottom:2px;font-weight:600;}
+.ct-lista > .btn{align-self:flex-start;padding:3px 10px;font-size:10px;}
+.ct-lista{display:flex;flex-direction:column;gap:3px;}
+.ct-it{display:flex;align-items:flex-start;gap:5px;}
+.ct-pto{color:var(--gold);font-size:13px;line-height:1.5;flex-shrink:0;}
+.ct-x{background:none;border:none;color:var(--text3);cursor:pointer;font-size:11px;
+  padding:2px 4px;flex-shrink:0;}
+.ct-x:hover{color:#e05252;}
+.ct-sug{display:flex;flex-direction:column;gap:3px;max-height:46vh;overflow:auto;}
+.ct-sug-i{display:flex;gap:7px;align-items:flex-start;font-size:11px;line-height:1.45;
+  padding:4px 6px;border-radius:4px;cursor:pointer;}
+.ct-sug-i:hover{background:rgba(255,255,255,0.05);}
+.ct-sug-i.ya{opacity:.55;cursor:default;}
 /* Campos dentro de las ventanas (plantilla, partidos): ahi si tienen que
    verse como cajas, porque no estan sobre una fila de tabla. */
 .mdl input.val, .mdl select.val{background:#13203a;border:1px solid var(--border);border-radius:4px;padding:5px 8px;}
@@ -344,6 +360,7 @@ table.t td .val{min-height:28px;}
     <div class="no-print" style="display:flex;gap:6px;margin:0 10px 8px;">
       <button class="btn btn-ghost" onclick="abrePlantilla()" style="flex:1;">✎ Plantilla</button>
       <button class="btn btn-ghost" onclick="abreEquipo()" style="flex:1;">☰ Informe</button>
+      <button class="btn btn-ghost" onclick="abreCT()" style="flex:1;">👥 C. Técnico</button>
     </div>
     <input type="text" id="buscador" placeholder="Buscar jugador…" oninput="pintaLista(this.value)">
     <div id="lista"></div>
@@ -515,7 +532,7 @@ function pintaLista(filtro){
 function veTab(t){ tab=t; pintaFicha(); }
 
 function abre(id){
-  actual=id; vistaEquipo=false;
+  actual=id; vistaEquipo=false; vistaCT=false;
   const f=fichaDe(id);
   if(f.__mig){ delete f.__mig; guardaOoii(); }
   const d=datosDe(id);
@@ -999,6 +1016,7 @@ function plmGuarda(){
     document.getElementById('vacio').style.display='';
     const bi=document.getElementById('btn-imp'); if(bi) bi.style.display='none';
   } else if(vistaEquipo){ pintaEquipo(); }
+  else if(vistaCT){ pintaCT(); }
   else if(actual){ pintaFicha(); }
   cierraMdl();
   avisa('Plantilla guardada');
@@ -1010,7 +1028,7 @@ function plmGuarda(){
 // ficha de cada jugador, asi que no hay dos cuentas distintas que puedan
 // discrepar. Se imprime con el mismo boton que las fichas.
 function abreEquipo(){
-  actual=null; vistaEquipo=true;
+  actual=null; vistaEquipo=true; vistaCT=false;
   document.getElementById('vacio').style.display='none';
   document.getElementById('hoja').style.display='';
   const bi=document.getElementById('btn-imp'); if(bi) bi.style.display='';
@@ -1969,6 +1987,361 @@ function pintaEscudo(){
   else { img.style.display='none'; if(svg) svg.style.display=''; }
 }
 
+
+// ══════ CUERPO TÉCNICO ══════
+// Quien compone el cuerpo tecnico, que funciones lleva cada uno y que entrega
+// cada dia de la semana. Se guarda en oi_ct y viaja a la nube como una clave
+// suelta mas, igual que las fichas o los objetivos.
+const K_CT='oi_ct';
+const CT_DIAS=[['L','Lunes'],['M','Martes'],['X','Mi\u00e9rcoles'],['J','Jueves'],
+  ['V','Viernes'],['S','S\u00e1bado'],['D','Domingo']];
+const CT_CARGOS=['Primer entrenador','Segundo entrenador','Asistente t\u00e9cnico',
+  'Entrenador de porteros','Preparador f\u00edsico','Analista','Readaptador',
+  'Fisioterapeuta','Delegado','Utillero','Director deportivo'];
+
+// Catalogo de funciones sacado de los documentos de roles del cuerpo tecnico.
+const CT_CAT={
+ "fisico": [
+  "Planificar y preparar el trabajo preventivo, compensatorio y de fuerza",
+  "Planificar la estructura semanal de ETOS",
+  "Control de los datos de carga y de los tiempos de sesión",
+  "Control de datos antropométricos, Borg, etc.",
+  "Control y asesoramiento del entrenamiento invisible (descanso, nutrición…)",
+  "Activación pre partido y tras el descanso",
+  "Elaborar tareas para optimizar y mejorar el modelo de juego",
+  "Elaborar tareas de trabajo individualizado (TOC)",
+  "Elaborar tareas de día -1 y -2 (micro, finalizaciones…)",
+  "Enlace entre los servicios médicos y el cuerpo técnico: readaptación y reincorporación de lesionados",
+  "Elaborar y controlar las rutinas individuales",
+  "Control del estado condicional de los jugadores durante el partido",
+  "Elaborar vídeos de mejora / refuerzo",
+  "Formación continua"
+ ],
+ "fisio": [
+  "Planificar y preparar el trabajo de readaptación y el tratamiento de los jugadores",
+  "Diagnóstico y tratamiento por fases, criterios y contenidos de los lesionados",
+  "Tratamientos, vendajes, etc. pre y post sesión",
+  "Tratamientos y vendajes pre partido y en el descanso",
+  "Elaborar y controlar las rutinas individuales junto al preparador físico",
+  "Registro de tareas y sesiones de readaptación",
+  "Valoración del estado de readaptación y de la vuelta al grupo",
+  "Presentar en la reunión pre sesión el trabajo con lesionados y las observaciones de los tocados",
+  "Post sesión: informar de incidencias y molestias con posibles limitaciones para la siguiente",
+  "Pendiente de la evolución de las incidencias + recomendaciones fuera de la sesión",
+  "Control del estado condicional de los jugadores durante el partido",
+  "Control de la hoja de registro de datos (lesiones, evolución, trabajo en campo)",
+  "Formación continua"
+ ],
+ "porteros": [
+  "Elaborar tareas para optimizar y mejorar el juego de los porteros según el modelo de juego",
+  "Planificar el trabajo preventivo, compensatorio y de fuerza de los porteros",
+  "Vídeo-informe del portero rival, lanzadores de penaltis y faltas",
+  "Activación pre partido específica de porteros",
+  "Elaborar tareas de día -1 y -2 (finalización específica para porteros)",
+  "Elaborar clips de vídeo de mejora / refuerzo de porteros",
+  "Análisis directo y en vídeo de rivales (atención a los porteros)",
+  "Establecer y planificar la estrategia operativa en ABP ofensivas",
+  "Análisis de la estrategia operativa del rival en ABP defensivas",
+  "Gestión arbitral durante el partido (cambios) y post partido (comprobar el acta)",
+  "Grabación del partido propio fuera de casa + gestión de la cámara",
+  "Control de la recogida de material y mantenimiento (presión de balones…)",
+  "Elaboración del vídeo de ocasiones",
+  "Control de la hoja de datos propios (minutajes, tarjetas…)",
+  "Control de redes sociales, jugadores propios e información de rivales + reuniones con capitanes",
+  "Plan de viaje consensuado con dirección-coordinación",
+  "Formación continua"
+ ],
+ "segundo": [
+  "Análisis de la estrategia operativa del rival en ABP",
+  "Establecer y planificar la estrategia operativa en ABP",
+  "Análisis directo y en vídeo de rivales + informe y cortes de vídeo",
+  "Preparación de la estrategia operativa frente al rival junto al primer entrenador",
+  "Aproximación al once del rival e información individual",
+  "Elaborar tareas para optimizar y mejorar el modelo de juego",
+  "Elaborar tareas para combatir y neutralizar al rival",
+  "Captación y scouting de jugadores futuribles",
+  "Elaborar vídeos de mejora / refuerzo",
+  "Elaborar vídeos de análisis del rival (anticipar una semana)",
+  "Planificación de la grabación o de conseguir vídeos del rival",
+  "Control de redes sociales, jugadores propios e información de rivales",
+  "Control de la hoja de competitividad de las tareas de entrenamiento",
+  "Formación continua"
+ ],
+ "analista": [
+  "Análisis de la estrategia operativa del rival en ABP ofensivas",
+  "Establecer y planificar la estrategia operativa en ABP defensivas",
+  "Análisis directo y en vídeo de rivales + informe y cortes de vídeo",
+  "En partido, análisis del equipo rival en los primeros 15’ de cada parte (informe escrito)",
+  "Elaborar tareas para optimizar y mejorar el modelo de juego",
+  "Elaborar tareas de trabajo individualizado (TOC)",
+  "Elaborar clips de vídeo individuales de mejora / refuerzo",
+  "Elaboración del vídeo de ocasiones + enviarlo a coordinación",
+  "Control de estadísticas y datos de los equipos rivales",
+  "Hoja de alineación y fichas en orden de convocatoria para los árbitros + gestión arbitral pre partido",
+  "Comprobar fecha, hora y lugar del partido, sanciones propias y del rival y equipación del rival",
+  "Planificación y control de la recogida de material y lavado de petos + mantenimiento",
+  "Formación continua"
+ ]
+};
+
+// A que lista del catalogo corresponde un cargo escrito a mano.
+function ctCatDe(cargo){
+  const c=sinTildes(cargo);
+  if(c.indexOf('PORTERO')>=0) return 'porteros';
+  if(c.indexOf('FISIO')>=0||c.indexOf('READAPT')>=0||c.indexOf('MEDIC')>=0) return 'fisio';
+  if(c.indexOf('FISIC')>=0||c.indexOf('PREPARADOR')>=0) return 'fisico';
+  if(c.indexOf('ANALI')>=0||c.indexOf('SCOUT')>=0) return 'analista';
+  if(c.indexOf('SEGUNDO')>=0||c.indexOf('AYUDANTE')>=0||c.indexOf('ASISTENTE')>=0) return 'segundo';
+  return '';
+}
+
+let ct=cargaCT(), vistaCT=false, tCT=null;
+function cargaCT(){
+  const d=lee(K_CT,null)||{};
+  const l=x=>Array.isArray(x)?x.map(String):[];
+  return {basicas:l(d.basicas), especificas:l(d.especificas), habilidades:l(d.habilidades),
+          miembros:Array.isArray(d.miembros)?d.miembros.map(ctLimpia):[]};
+}
+function ctLimpia(m){
+  m=m||{};
+  const s={};
+  CT_DIAS.forEach(function(d){ s[d[0]]=String((m.semana&&m.semana[d[0]])||''); });
+  return {id:String(m.id||('ct'+Math.random().toString(36).slice(2,9))),
+          nombre:String(m.nombre||''), cargo:String(m.cargo||''), email:String(m.email||''),
+          funciones:Array.isArray(m.funciones)?m.funciones.map(String):[], semana:s};
+}
+function guardaCT(){
+  try{ localStorage.setItem(K_CT,JSON.stringify(ct)); }
+  catch(e){ avisa('No se ha podido guardar: falta espacio'); }
+}
+function guardaCTPronto(){ if(tCT) clearTimeout(tCT); tCT=setTimeout(guardaCT,450); }
+
+function abreCT(){
+  actual=null; vistaEquipo=false; vistaCT=true;
+  document.getElementById('vacio').style.display='none';
+  document.getElementById('hoja').style.display='';
+  const bi=document.getElementById('btn-imp'); if(bi) bi.style.display='';
+  pintaLista(document.getElementById('buscador').value);
+  pintaCT();
+  if(window.movPanel) movPanel(false);
+}
+
+// ── Escribir sin repintar (si se repinta, se pierde el cursor) ──
+function ctTexto(ruta, ph, estilo){
+  return '<div class="val" contenteditable="true" data-ph="'+esc(ph||'')+'"'
+    +(estilo?' style="'+estilo+'"':'')
+    +' oninput="ctPon(\''+ruta+'\', this.innerText)">'+esc(ctValor(ruta))+'</div>';
+}
+function ctValor(ruta){
+  const p=ruta.split('.'); let o=ct;
+  for(let i=0;i<p.length;i++){
+    const k=/^\d+$/.test(p[i])?parseInt(p[i],10):p[i];
+    if(o==null) return ''; o=o[k];
+  }
+  return o==null?'':o;
+}
+function ctPon(ruta,valor){
+  const p=ruta.split('.'); let o=ct;
+  for(let i=0;i<p.length-1;i++){
+    const k=/^\d+$/.test(p[i])?parseInt(p[i],10):p[i];
+    if(o[k]==null) o[k]={}; o=o[k];
+  }
+  const u=p[p.length-1];
+  o[/^\d+$/.test(u)?parseInt(u,10):u]=valor;
+  guardaCTPronto();
+}
+
+// ── Listas (funciones basicas, especificas, habilidades y las de cada uno) ──
+function ctLista(arr, ruta, ph){
+  let h='<div class="ct-lista">';
+  arr.forEach(function(v,i){
+    h+='<div class="ct-it"><span class="ct-pto">\u00b7</span>'
+      +ctTexto(ruta+'.'+i, ph, 'flex:1;')
+      +'<button class="ct-x no-print" onclick="ctQuita(\''+ruta+'\','+i+')" title="Quitar">\u2715</button></div>';
+  });
+  h+='<button class="btn btn-ghost no-print" style="margin-top:4px;" onclick="ctAnade(\''+ruta+'\')">+ A\u00f1adir</button>';
+  h+='</div>';
+  return h;
+}
+function ctArr(ruta){
+  const p=ruta.split('.'); let o=ct;
+  for(let i=0;i<p.length;i++){
+    const k=/^\d+$/.test(p[i])?parseInt(p[i],10):p[i];
+    if(o==null) return null; o=o[k];
+  }
+  return Array.isArray(o)?o:null;
+}
+function ctAnade(ruta){ const a=ctArr(ruta); if(!a) return; a.push(''); guardaCT(); pintaCT(); }
+function ctQuita(ruta,i){ const a=ctArr(ruta); if(!a) return; a.splice(i,1); guardaCT(); pintaCT(); }
+
+// ── Miembros ──
+function ctNuevo(){ ct.miembros.push(ctLimpia({})); guardaCT(); pintaCT(); }
+function ctBorra(i){
+  const m=ct.miembros[i]; if(!m) return;
+  if(!confirm('\u00bfQuitar a '+(m.nombre||'este miembro')+' del cuerpo t\u00e9cnico?')) return;
+  ct.miembros.splice(i,1); guardaCT(); pintaCT();
+}
+function ctCargo(i,v){
+  const m=ct.miembros[i]; if(!m) return;
+  m.cargo=v; guardaCT();
+  const b=document.getElementById('ct-sug-'+i);
+  if(b) b.textContent=ctCatDe(v)?'\u2913 Funciones del cargo':'\u2913 Ver funciones';
+}
+
+// Trae del equipo de la nube a quien ya esta registrado, con su cargo.
+function ctDeLaNube(){
+  const S=window.OISesion;
+  if(!S || !S.datos().ses || !S.datos().espacio){ avisa('Entra en tu equipo primero'); return; }
+  const d=S.datos();
+  avisa('Buscando\u2026');
+  S.testigo().then(function(t){
+    const cab={apikey:S.KEY, Authorization:'Bearer '+(t||S.KEY)};
+    return fetch(S.URL+'/rest/v1/miembros?espacio_id=eq.'+d.espacio.id+'&select=perfil_id,rol,cargo',{headers:cab})
+      .then(function(r){ return r.json(); })
+      .then(function(ms){
+        const ids=(ms||[]).map(function(m){ return m.perfil_id; });
+        if(!ids.length) return [];
+        return fetch(S.URL+'/rest/v1/perfiles?id=in.('+ids.join(',')+')&select=id,email,nombre',{headers:cab})
+          .then(function(r){ return r.json(); })
+          .then(function(pf){
+            return (ms||[]).map(function(m){
+              const p=(pf||[]).find(function(x){ return x.id===m.perfil_id; })||{};
+              return {id:'nube_'+m.perfil_id, nombre:p.nombre||p.email||'', cargo:m.cargo||'', email:p.email||''};
+            });
+          });
+      });
+  }).then(function(gente){
+    let n=0;
+    (gente||[]).forEach(function(g){
+      if(!g.nombre && !g.email) return;
+      const ya=ct.miembros.find(function(m){
+        return m.id===g.id || (g.email && m.email===g.email);
+      });
+      if(ya){
+        if(!ya.nombre) ya.nombre=g.nombre;
+        if(!ya.cargo && g.cargo) ya.cargo=g.cargo;
+        return;
+      }
+      ct.miembros.push(ctLimpia(g)); n++;
+    });
+    guardaCT(); pintaCT();
+    avisa(n? (n===1?'1 persona tra\u00edda del equipo':n+' personas tra\u00eddas del equipo')
+           : 'No hay nadie nuevo que traer');
+  }).catch(function(e){ avisa('No se ha podido: '+(e&&e.message||e)); });
+}
+
+// ── Ventana de funciones sugeridas ──
+let ctSugI=-1;
+function ctSugiere(i,todas){
+  const m=ct.miembros[i]; if(!m) return;
+  ctSugI=i;
+  const clave=ctCatDe(m.cargo);
+  let lista=[], titulo='';
+  if(clave && !todas){ lista=CT_CAT[clave]||[]; titulo='Sugeridas para '+(m.cargo||'este cargo'); }
+  else {
+    const vistas={};
+    Object.keys(CT_CAT).forEach(function(k){
+      CT_CAT[k].forEach(function(f){ if(!vistas[f]){ vistas[f]=1; lista.push(f); } });
+    });
+    titulo='Todas las funciones';
+  }
+  const puestas=m.funciones.map(sinTildes);
+  let h='<div style="font-size:11px;color:var(--text3);margin-bottom:8px;">'+esc(titulo)
+    +(clave&&!todas?' \u00b7 <a href="#" onclick="ctSugiere('+i+',1);return false;" style="color:var(--gold);">ver todas</a>':'')
+    +'</div><div class="ct-sug">';
+  lista.forEach(function(f,j){
+    const ya=puestas.indexOf(sinTildes(f))>=0;
+    h+='<label class="ct-sug-i'+(ya?' ya':'')+'">'
+      +'<input type="checkbox" value="'+j+'"'+(ya?' disabled':'')+'>'
+      +'<span>'+esc(f)+(ya?' <i style="color:var(--text3);font-style:normal;">(ya la tiene)</i>':'')+'</span></label>';
+  });
+  h+='</div><div style="display:flex;gap:6px;margin-top:10px;">'
+    +'<button class="btn" onclick="ctMeteSug()">A\u00f1adir las marcadas</button>'
+    +'<button class="btn btn-ghost" onclick="cierraMdl()">Cancelar</button></div>';
+  window.__ctSugLista=lista;
+  ponMdl('Funciones', h);
+}
+function ctMeteSug(){
+  const m=ct.miembros[ctSugI]; const lista=window.__ctSugLista||[];
+  if(!m){ cierraMdl(); return; }
+  let n=0;
+  document.querySelectorAll('.ct-sug input:checked').forEach(function(c){
+    const f=lista[parseInt(c.value,10)];
+    if(f && m.funciones.indexOf(f)<0){ m.funciones.push(f); n++; }
+  });
+  guardaCT(); cierraMdl(); pintaCT();
+  avisa(n? (n===1?'1 funci\u00f3n a\u00f1adida':n+' funciones a\u00f1adidas') : 'No hab\u00eda nada marcado');
+}
+
+// ── La hoja ──
+function pintaCT(){
+  const h=document.getElementById('hoja'); if(!h) return;
+  const nom=(localStorage.getItem('pz_plantilla_nombre')||'').trim();
+  let x='<div class="pag">';
+  x+='<div class="cab-tit" style="margin-bottom:4px;">'+(nom?esc(nom)+' \u00b7 ':'')+'Cuerpo t\u00e9cnico</div>';
+  x+='<div style="font-size:11px;color:var(--text3);margin-bottom:10px;">'
+    +ct.miembros.length+(ct.miembros.length===1?' miembro':' miembros')+'</div>';
+  x+='<div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">'
+    +'<button class="btn btn-ghost" onclick="ctNuevo()">+ A\u00f1adir miembro</button>'
+    +'<button class="btn btn-ghost" onclick="ctDeLaNube()" title="Trae a los que ya est\u00e1n en tu equipo, con su cargo">\u2601 Traer del equipo</button>'
+    +'</div>';
+
+  // Lo que vale para todo el cuerpo tecnico
+  [['Funciones b\u00e1sicas','basicas','Puntualidad, iniciativa\u2026'],
+   ['Funciones espec\u00edficas','especificas','Lo propio de este cuerpo t\u00e9cnico\u2026'],
+   ['Habilidades clave','habilidades','Lo que se espera de cada uno\u2026']].forEach(function(b){
+    x+='<div class="bloque"><div class="banda">'+b[0]+'</div><div class="caja">'
+      +ctLista(ct[b[1]], b[1], b[2])+'</div></div>';
+  });
+
+  // Ficha de cada miembro
+  if(!ct.miembros.length){
+    x+='<div class="bloque"><div class="caja" style="padding:18px;text-align:center;font-size:12px;color:var(--text3);">'
+      +'Todav\u00eda no hay nadie. A\u00f1ade un miembro, o tr\u00e1elos de tu equipo si ya est\u00e1n registrados.'
+      +'</div></div>';
+  }
+  ct.miembros.forEach(function(m,i){
+    const clave=ctCatDe(m.cargo);
+    x+='<div class="bloque"><div class="banda">'+(esc(m.nombre)||'Sin nombre')
+      +(m.cargo?' <span style="font-weight:400;opacity:.85;">\u00b7 '+esc(m.cargo)+'</span>':'')+'</div>'
+      +'<div class="caja">'
+      +'<div class="ct-cab">'
+        +'<div class="mf" style="flex:1;min-width:150px;"><label>Nombre</label>'+ctTexto('miembros.'+i+'.nombre','Nombre y apellidos')+'</div>'
+        +'<div class="mf" style="flex:1;min-width:150px;"><label>Cargo</label>'
+          +'<input class="val" list="ct-cargos" value="'+esc(m.cargo)+'" placeholder="Cargo"'
+          +' oninput="ctCargo('+i+',this.value)"></div>'
+        +'<button class="btn btn-ghost no-print" onclick="ctBorra('+i+')" title="Quitar del cuerpo t\u00e9cnico">\u2715</button>'
+      +'</div>'
+      +'<div style="font-size:10px;color:var(--text3);margin:8px 0 2px;">FUNCIONES</div>'
+      +ctLista(m.funciones,'miembros.'+i+'.funciones','Funci\u00f3n\u2026')
+      +'<button class="btn btn-ghost no-print" id="ct-sug-'+i+'" style="margin-top:6px;" onclick="ctSugiere('+i+',0)">'
+        +(clave?'\u2913 Funciones del cargo':'\u2913 Ver funciones')+'</button>'
+      +'</div></div>';
+  });
+
+  // Cuadrante semanal
+  x+='<div class="bloque"><div class="banda">Cuadrante semanal</div>';
+  if(!ct.miembros.length){
+    x+='<div class="caja" style="padding:14px;font-size:12px;color:var(--text3);">A\u00f1ade miembros y aqu\u00ed podr\u00e1s repartir lo que entrega cada uno cada d\u00eda.</div>';
+  } else {
+    x+='<table class="t"><thead><tr><th style="width:120px;">Miembro</th>'
+      +CT_DIAS.map(function(d){ return '<th style="text-align:center;">'+d[1]+'</th>'; }).join('')
+      +'</tr></thead><tbody>'
+      +ct.miembros.map(function(m,i){
+        return '<tr><td><div class="val" style="font-weight:600;">'+(esc(m.nombre)||'\u2014')+'</div></td>'
+          +CT_DIAS.map(function(d){
+            return '<td>'+ctTexto('miembros.'+i+'.semana.'+d[0],'\u2014','min-height:34px;font-size:10px;')+'</td>';
+          }).join('')+'</tr>';
+      }).join('')
+      +'</tbody></table>';
+  }
+  x+='</div>';
+
+  x+='<datalist id="ct-cargos">'+CT_CARGOS.map(function(c){ return '<option value="'+esc(c)+'">'; }).join('')+'</datalist>';
+  x+='</div>';
+  h.innerHTML=x;
+}
+
 // ── Cuando la nube trae datos ──
 window.addEventListener('oi-datos', function(ev){
   const cl=(ev.detail&&ev.detail.claves)||[];
@@ -1984,6 +2357,7 @@ window.addEventListener('oi-datos', function(ev){
       avisa('Objetivos traídos de la nube');
     }
     if(hay(K_PART)){ cargaPartidos(); if(actual) pintaFicha(); }
+    if(hay(K_CT)){ ct=cargaCT(); if(vistaCT) pintaCT(); }
     if(hay('oi_team_crest')) pintaEscudo();
   }catch(e){}
 });
