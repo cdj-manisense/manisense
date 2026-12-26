@@ -97,10 +97,45 @@ input.val{background:transparent;border:0;width:100%;box-sizing:border-box;font-
 input.val::placeholder{color:var(--text3);font-style:italic;letter-spacing:0;}
 input.val.mal{color:#e05252;}
 /* Cuerpo tecnico */
-.ct-cab{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;}
-.ct-cab .mf label{display:block;font-size:9px;letter-spacing:.06em;text-transform:uppercase;
-  color:var(--text3);margin-bottom:2px;font-weight:600;}
+.ct-cab{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;}
+.ct-cab .mf label, .ct-rej .mf label, .ct-fila .mf label{display:block;font-size:9px;
+  letter-spacing:.06em;text-transform:uppercase;color:var(--text3);margin-bottom:2px;font-weight:600;}
 .ct-lista > .btn{align-self:flex-start;padding:3px 10px;font-size:10px;}
+/* Foto del miembro */
+.ct-foto{width:86px;height:86px;border-radius:50%;overflow:hidden;flex-shrink:0;cursor:pointer;
+  background:var(--navy);border:2px solid var(--gold);display:flex;align-items:center;
+  justify-content:center;position:relative;}
+.ct-foto img{width:100%;height:100%;object-fit:cover;}
+.ct-foto .ini{font-family:'Barlow Condensed',sans-serif;font-size:28px;font-weight:700;color:var(--gold);}
+.ct-foto .cam{position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.55);color:#fff;
+  font-size:8px;text-align:center;padding:2px 0;letter-spacing:.05em;}
+/* Avatar de la lista de la izquierda */
+.ct-av{width:24px;height:24px;border-radius:50%;overflow:hidden;flex-shrink:0;background:var(--navy);
+  border:1px solid var(--border);display:flex;align-items:center;justify-content:center;
+  font-size:10px;font-weight:700;color:var(--gold);font-family:'Barlow Condensed',sans-serif;}
+.ct-av img{width:100%;height:100%;object-fit:cover;}
+.jug-sub{font-size:9px;color:var(--text3);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* Panal de funciones, como las diapositivas de roles */
+.panal{display:flex;flex-wrap:wrap;gap:7px;padding:4px 0;}
+.hex-w{position:relative;width:152px;}
+.hex{width:152px;min-height:134px;box-sizing:border-box;
+  clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);
+  display:flex;align-items:center;justify-content:center;text-align:center;
+  padding:26px 15px;font-size:9.5px;line-height:1.3;font-weight:600;outline:none;}
+.hex.a{background:var(--gold);color:#0d1530;}
+.hex.b{background:var(--navy);color:#fff;}
+.hex:empty:before{content:attr(data-ph);opacity:.55;}
+.hex-x{position:absolute;top:50%;right:6px;transform:translateY(-50%);background:rgba(0,0,0,.4);
+  color:#fff;border:none;border-radius:50%;width:16px;height:16px;line-height:1;font-size:9px;
+  cursor:pointer;padding:0;opacity:0;transition:opacity .15s;}
+.hex-w:hover .hex-x{opacity:1;}
+/* El borde no se puede usar: el recorte en hexagono se lo come. */
+.hex-mas{background:rgba(200,168,75,0.12);color:var(--gold);cursor:pointer;font-size:26px;font-weight:300;}
+.hex-mas:hover{background:rgba(200,168,75,0.28);}
+/* Fichas y reuniones del miembro */
+.ct-rej{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;}
+.ct-fila{display:grid;grid-template-columns:1fr 1fr 2fr auto;gap:8px;align-items:end;margin-bottom:8px;}
+@media(max-width:700px){ .ct-fila{grid-template-columns:1fr;} .hex-w,.hex{width:132px;} }
 .ct-lista{display:flex;flex-direction:column;gap:3px;}
 .ct-it{display:flex;align-items:flex-start;gap:5px;}
 .ct-pto{color:var(--gold);font-size:13px;line-height:1.5;flex-shrink:0;}
@@ -357,7 +392,7 @@ table.t td .val{min-height:28px;}
 <div id="app">
   <div id="panel">
     <div class="panel-hdr"><span id="pl-nombre">Plantilla</span><span id="pl-cuantos" style="color:var(--text3);font-weight:400;">0</span></div>
-    <div class="no-print" style="display:flex;gap:6px;margin:0 10px 8px;">
+    <div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap;margin:0 10px 8px;">
       <button class="btn btn-ghost" onclick="abrePlantilla()" style="flex:1;">✎ Plantilla</button>
       <button class="btn btn-ghost" onclick="abreEquipo()" style="flex:1;">☰ Informe</button>
       <button class="btn btn-ghost" onclick="abreCT()" style="flex:1;">👥 C. Técnico</button>
@@ -376,6 +411,7 @@ table.t td .val{min-height:28px;}
 
 <input type="file" id="file-foto" accept="image/*" style="display:none;" onchange="fotoElegida(event)">
 <input type="file" id="file-acta" accept="application/pdf,.pdf" style="display:none;" onchange="actaElegida(event)">
+<input type="file" id="file-ct-foto" accept="image/*" style="display:none;" onchange="ctFotoElegida(event)">
 <div id="velo" onclick="if(event.target===this) cierraMdl();"><div class="mdl" id="mdl"></div></div>
 <div id="aviso"></div>
 
@@ -506,8 +542,42 @@ function tieneAlgo(id){
 }
 
 // ── Lista de la plantilla ──────────────────────────────────────
+// En la vista de cuerpo tecnico la columna de la izquierda deja de ser la
+// plantilla y pasa a ser la gente del cuerpo tecnico.
+function pintaListaCT(filtro){
+  const c=document.getElementById('lista'); if(!c) return;
+  const f=sinTildes(filtro||'');
+  document.getElementById('pl-nombre').textContent='Cuerpo t\u00e9cnico';
+  document.getElementById('pl-cuantos').textContent=ct.miembros.length;
+  const bu=document.getElementById('buscador'); if(bu) bu.placeholder='Buscar en el cuerpo t\u00e9cnico\u2026';
+  let h='<div class="jug'+(ctActual?'':' activo')+'" onclick="ctAbre(\'\')">'
+    +'<span class="jug-dor">\u25c8</span>'
+    +'<span class="jug-nom">Todo el cuerpo t\u00e9cnico<span class="jug-sub">Funciones comunes y cuadrante</span></span></div>';
+  const vis=ct.miembros.filter(function(m){
+    return !f || sinTildes(m.nombre).indexOf(f)>=0 || sinTildes(m.cargo).indexOf(f)>=0;
+  });
+  vis.forEach(function(m){
+    h+='<div class="jug'+(ctActual===m.id?' activo':'')+'" onclick="ctAbre(\''+m.id+'\')">'
+      +'<span class="ct-av">'+(m.foto?'<img src="'+esc(m.foto)+'" alt="">':esc(ctIni(m.nombre)))+'</span>'
+      +'<span class="jug-nom">'+(esc(m.nombre)||'Sin nombre')
+        +'<span class="jug-sub">'+(esc(m.cargo)||'Sin cargo')+'</span></span></div>';
+  });
+  if(!ct.miembros.length){
+    h+='<div style="padding:14px 10px;text-align:center;font-size:11px;color:var(--text3);line-height:1.6;">'
+      +'Todav\u00eda no hay nadie.<br>A\u00f1\u00e1delos desde la hoja de la derecha.</div>';
+  }
+  c.innerHTML=h;
+}
+
 function pintaLista(filtro){
-  const c=document.getElementById('lista'); c.innerHTML='';
+  if(vistaCT) return pintaListaCT(filtro);
+  const c=document.getElementById('lista'); if(!c) return;
+  const pn=document.getElementById('pl-nombre');
+  if(pn && pn.textContent==='Cuerpo t\u00e9cnico'){
+    pn.textContent=(localStorage.getItem('pz_plantilla_nombre')||'Plantilla');
+    const bu=document.getElementById('buscador'); if(bu) bu.placeholder='Buscar jugador\u2026';
+  }
+  c.innerHTML='';
   const f=sinTildes(filtro||'');
   // Por dorsal siempre, venga como venga la lista (tambien si llega de la nube).
   const vis=ordenaPorDorsal(jugadores.filter(p=>!f || sinTildes(p.name).indexOf(f)>=0 || String(p.num).indexOf(f)>=0));
@@ -2108,7 +2178,21 @@ function ctLimpia(m){
   CT_DIAS.forEach(function(d){ s[d[0]]=String((m.semana&&m.semana[d[0]])||''); });
   return {id:String(m.id||('ct'+Math.random().toString(36).slice(2,9))),
           nombre:String(m.nombre||''), cargo:String(m.cargo||''), email:String(m.email||''),
-          funciones:Array.isArray(m.funciones)?m.funciones.map(String):[], semana:s};
+          foto:String(m.foto||''),
+          motivacion:String(m.motivacion||''), aporta:String(m.aporta||''), crecer:String(m.crecer||''),
+          funciones:Array.isArray(m.funciones)?m.funciones.map(String):[],
+          objetivos:Array.isArray(m.objetivos)?m.objetivos.map(ctObj):[],
+          reuniones:Array.isArray(m.reuniones)?m.reuniones.map(ctReu):[],
+          semana:s};
+}
+function ctObj(o){ o=o||{}; return {titulo:String(o.titulo||''), como:String(o.como||''),
+  plazo:String(o.plazo||''), estado:String(o.estado||'activo')}; }
+function ctReu(r){ r=r||{}; return {fecha:String(r.fecha||''), proxima:String(r.proxima||''),
+  feedback:String(r.feedback||'')}; }
+function ctIni(n){
+  const p=String(n||'').trim().split(/\s+/).filter(Boolean);
+  if(!p.length) return '\u00b7';
+  return (p[0][0]+(p[1]?p[1][0]:'')).toUpperCase();
 }
 function guardaCT(){
   try{ localStorage.setItem(K_CT,JSON.stringify(ct)); }
@@ -2116,8 +2200,16 @@ function guardaCT(){
 }
 function guardaCTPronto(){ if(tCT) clearTimeout(tCT); tCT=setTimeout(guardaCT,450); }
 
+let ctActual=null;
+function ctAbre(id){
+  ctActual=id||null;
+  pintaLista(document.getElementById('buscador').value);
+  pintaCT();
+  if(window.movPanel) movPanel(false);
+}
 function abreCT(){
   actual=null; vistaEquipo=false; vistaCT=true;
+  if(ctActual && !ct.miembros.some(function(m){ return m.id===ctActual; })) ctActual=null;
   document.getElementById('vacio').style.display='none';
   document.getElementById('hoja').style.display='';
   const bi=document.getElementById('btn-imp'); if(bi) bi.style.display='';
@@ -2151,6 +2243,22 @@ function ctPon(ruta,valor){
   guardaCTPronto();
 }
 
+// Las funciones se pintan como el panal de hexagonos de las diapositivas de
+// roles: se alternan dorado y azul, y cada uno se escribe encima.
+function panal(arr, ruta, ph){
+  let h='<div class="panal">';
+  arr.forEach(function(v,i){
+    h+='<div class="hex-w">'
+      +'<div class="hex '+(i%2?'b':'a')+'" contenteditable="true" data-ph="'+esc(ph||'')+'"'
+      +' oninput="ctPon(\''+ruta+'.'+i+'\', this.innerText)">'+esc(v)+'</div>'
+      +'<button class="hex-x no-print" onclick="ctQuita(\''+ruta+'\','+i+')" title="Quitar">\u2715</button>'
+      +'</div>';
+  });
+  h+='<div class="hex-w no-print"><div class="hex hex-mas" onclick="ctAnade(\''+ruta+'\')" title="A\u00f1adir">+</div></div>';
+  h+='</div>';
+  return h;
+}
+
 // ── Listas (funciones basicas, especificas, habilidades y las de cada uno) ──
 function ctLista(arr, ruta, ph){
   let h='<div class="ct-lista">';
@@ -2174,8 +2282,53 @@ function ctArr(ruta){
 function ctAnade(ruta){ const a=ctArr(ruta); if(!a) return; a.push(''); guardaCT(); pintaCT(); }
 function ctQuita(ruta,i){ const a=ctArr(ruta); if(!a) return; a.splice(i,1); guardaCT(); pintaCT(); }
 
+// ── Foto del miembro ──
+function ctPideFoto(id){
+  ctFotoId=id;
+  const i=document.getElementById('file-ct-foto'); if(i) i.click();
+}
+let ctFotoId=null;
+function ctFotoElegida(ev){
+  const file=ev.target.files&&ev.target.files[0]; ev.target.value='';
+  if(!file) return;
+  if(!file.type.startsWith('image/')){ avisa('Eso no es una imagen'); return; }
+  const m=ct.miembros.find(function(x){ return x.id===ctFotoId; });
+  if(!m){ return; }
+  const r=new FileReader();
+  r.onload=function(e){
+    const img=new Image();
+    img.onload=function(){
+      // Cuadrada y a 320 px, como la de los jugadores: si no, cuatro fotos
+      // llenan el almacenamiento del navegador.
+      const L=320, lado=Math.min(img.width,img.height);
+      const cv=document.createElement('canvas'); cv.width=L; cv.height=L;
+      const c=cv.getContext('2d');
+      c.drawImage(img,(img.width-lado)/2,(img.height-lado)/2,lado,lado,0,0,L,L);
+      m.foto=cv.toDataURL('image/jpeg',0.82);
+      guardaCT(); pintaCT(); pintaLista(document.getElementById('buscador').value);
+      avisa('Foto puesta');
+    };
+    img.onerror=function(){ avisa('No se ha podido leer la imagen'); };
+    img.src=e.target.result;
+  };
+  r.readAsDataURL(file);
+}
+function ctQuitaFoto(id){
+  const m=ct.miembros.find(function(x){ return x.id===id; });
+  if(!m || !m.foto) return;
+  m.foto=''; guardaCT(); pintaCT(); pintaLista(document.getElementById('buscador').value);
+}
+
+// ── Objetivos y reuniones ──
+function ctAnadeObj(i){ ct.miembros[i].objetivos.push(ctObj({})); guardaCT(); pintaCT(); }
+function ctQuitaObj(i,j){ ct.miembros[i].objetivos.splice(j,1); guardaCT(); pintaCT(); }
+function ctAnadeReu(i){ ct.miembros[i].reuniones.push(ctReu({})); guardaCT(); pintaCT(); }
+function ctQuitaReu(i,j){ ct.miembros[i].reuniones.splice(j,1); guardaCT(); pintaCT(); }
+
 // ── Miembros ──
-function ctNuevo(){ ct.miembros.push(ctLimpia({})); guardaCT(); pintaCT(); }
+function ctNuevo(){
+  const m=ctLimpia({}); ct.miembros.push(m); guardaCT(); ctAbre(m.id);
+}
 function ctBorra(i){
   const m=ct.miembros[i]; if(!m) return;
   if(!confirm('\u00bfQuitar a '+(m.nombre||'este miembro')+' del cuerpo t\u00e9cnico?')) return;
@@ -2276,6 +2429,96 @@ function ctMeteSug(){
 // ── La hoja ──
 function pintaCT(){
   const h=document.getElementById('hoja'); if(!h) return;
+  const i=ct.miembros.findIndex(function(m){ return m.id===ctActual; });
+  h.innerHTML = (i>=0) ? hojaMiembro(ct.miembros[i], i) : hojaCTGeneral();
+}
+
+// Ficha de una persona: foto, cargo, panal de funciones, motivaciones,
+// objetivos de mejora y reuniones.
+function hojaMiembro(m,i){
+  const clave=ctCatDe(m.cargo);
+  let x='<div class="pag">';
+  x+='<div class="no-print" style="margin-bottom:10px;">'
+    +'<button class="btn btn-ghost" onclick="ctAbre(\'\')">\u2190 Todo el cuerpo t\u00e9cnico</button></div>';
+  x+='<div class="ct-cab" style="margin-bottom:14px;">'
+    +'<div class="ct-foto" onclick="ctPideFoto(\''+m.id+'\')" title="Cambiar la foto">'
+      +(m.foto?'<img src="'+esc(m.foto)+'" alt="">':'<span class="ini">'+esc(ctIni(m.nombre))+'</span>')
+      +'<span class="cam no-print">'+(m.foto?'CAMBIAR':'FOTO')+'</span></div>'
+    +'<div style="flex:1;min-width:200px;">'
+      +'<div class="mf"><label>Nombre</label>'+ctTexto('miembros.'+i+'.nombre','Nombre y apellidos','font-size:17px;font-weight:600;')+'</div>'
+      +'<div class="mf" style="margin-top:6px;"><label>Cargo</label>'
+        +'<input class="val" list="ct-cargos" value="'+esc(m.cargo)+'" placeholder="Cargo"'
+        +' oninput="ctCargo('+i+',this.value)"></div>'
+      +(m.email?'<div style="font-size:10px;color:var(--text3);margin-top:4px;">'+esc(m.email)+'</div>':'')
+    +'</div>'
+    +'<div class="no-print" style="display:flex;flex-direction:column;gap:5px;">'
+      +(m.foto?'<button class="btn btn-ghost" onclick="ctQuitaFoto(\''+m.id+'\')">Quitar foto</button>':'')
+      +'<button class="btn btn-ghost" onclick="ctBorra('+i+')">\u2715 Quitar del CT</button>'
+    +'</div>'
+  +'</div>';
+
+  x+='<div class="bloque"><div class="banda">Funciones / roles</div><div class="caja">'
+    +panal(m.funciones,'miembros.'+i+'.funciones','Funci\u00f3n\u2026')
+    +'<button class="btn btn-ghost no-print" id="ct-sug-'+i+'" style="margin-top:8px;" onclick="ctSugiere('+i+',0)">'
+      +(clave?'\u2913 Funciones del cargo':'\u2913 Ver funciones')+'</button>'
+    +'</div></div>';
+
+  x+='<div class="bloque"><div class="banda">Motivaciones</div><div class="caja">'
+    +'<div class="ct-rej">'
+      +'<div class="mf"><label>Qu\u00e9 le motiva</label>'+ctTexto('miembros.'+i+'.motivacion','Lo que le mueve\u2026','min-height:46px;')+'</div>'
+      +'<div class="mf"><label>D\u00f3nde aporta m\u00e1s</label>'+ctTexto('miembros.'+i+'.aporta','Sus puntos fuertes\u2026','min-height:46px;')+'</div>'
+      +'<div class="mf"><label>Hacia d\u00f3nde quiere crecer</label>'+ctTexto('miembros.'+i+'.crecer','Lo que quiere aprender\u2026','min-height:46px;')+'</div>'
+    +'</div>'
+    +'<div style="font-size:10px;color:var(--text3);margin-top:8px;" class="no-print">Para tenerlo delante al repartir los roles.</div>'
+    +'</div></div>';
+
+  x+='<div class="bloque"><div class="banda">Objetivos individuales de mejora</div><div class="caja">';
+  if(!m.objetivos.length){
+    x+='<div style="font-size:11px;color:var(--text3);padding:6px 0;">Sin objetivos todav\u00eda.</div>';
+  }
+  m.objetivos.forEach(function(o,j){
+    x+='<div class="ct-fila">'
+      +'<div class="mf"><label>Objetivo</label>'+ctTexto('miembros.'+i+'.objetivos.'+j+'.titulo','Qu\u00e9 quiere mejorar\u2026')+'</div>'
+      +'<div class="mf"><label>Plazo</label>'+ctTexto('miembros.'+i+'.objetivos.'+j+'.plazo','Ej: fin de la 1\u00aa vuelta')+'</div>'
+      +'<div class="mf"><label>C\u00f3mo</label>'+ctTexto('miembros.'+i+'.objetivos.'+j+'.como','Acciones concretas\u2026')+'</div>'
+      +'<button class="ct-x no-print" onclick="ctQuitaObj('+i+','+j+')" title="Quitar">\u2715</button>'
+      +'</div>';
+  });
+  x+='<button class="btn btn-ghost no-print" onclick="ctAnadeObj('+i+')">+ A\u00f1adir objetivo</button>'
+    +'</div></div>';
+
+  x+='<div class="bloque"><div class="banda">Reuniones</div><div class="caja">';
+  if(!m.reuniones.length){
+    x+='<div style="font-size:11px;color:var(--text3);padding:6px 0;">Sin reuniones apuntadas.</div>';
+  }
+  m.reuniones.forEach(function(r,j){
+    x+='<div class="ct-fila">'
+      +'<div class="mf"><label>Fecha</label>'
+        +'<input class="val" type="date" value="'+esc(r.fecha)+'" oninput="ctPon(\'miembros.'+i+'.reuniones.'+j+'.fecha\', this.value)"></div>'
+      +'<div class="mf"><label>Pr\u00f3xima</label>'
+        +'<input class="val" type="date" value="'+esc(r.proxima)+'" oninput="ctPon(\'miembros.'+i+'.reuniones.'+j+'.proxima\', this.value)"></div>'
+      +'<div class="mf"><label>Lo hablado</label>'+ctTexto('miembros.'+i+'.reuniones.'+j+'.feedback','Acuerdos, impresiones\u2026')+'</div>'
+      +'<button class="ct-x no-print" onclick="ctQuitaReu('+i+','+j+')" title="Quitar">\u2715</button>'
+      +'</div>';
+  });
+  x+='<button class="btn btn-ghost no-print" onclick="ctAnadeReu('+i+')">+ Apuntar reuni\u00f3n</button>'
+    +'</div></div>';
+
+  x+='<div class="bloque"><div class="banda">Su semana</div>'
+    +'<table class="t"><thead><tr>'
+    +CT_DIAS.map(function(d){ return '<th style="text-align:center;">'+d[1]+'</th>'; }).join('')
+    +'</tr></thead><tbody><tr>'
+    +CT_DIAS.map(function(d){
+      return '<td>'+ctTexto('miembros.'+i+'.semana.'+d[0],'\u2014','min-height:40px;font-size:10px;')+'</td>';
+    }).join('')
+    +'</tr></tbody></table></div>';
+
+  x+='<datalist id="ct-cargos">'+CT_CARGOS.map(function(c){ return '<option value="'+esc(c)+'">'; }).join('')+'</datalist>';
+  x+='</div>';
+  return x;
+}
+
+function hojaCTGeneral(){
   const nom=(localStorage.getItem('pz_plantilla_nombre')||'').trim();
   let x='<div class="pag">';
   x+='<div class="cab-tit" style="margin-bottom:4px;">'+(nom?esc(nom)+' \u00b7 ':'')+'Cuerpo t\u00e9cnico</div>';
@@ -2291,33 +2534,27 @@ function pintaCT(){
    ['Funciones espec\u00edficas','especificas','Lo propio de este cuerpo t\u00e9cnico\u2026'],
    ['Habilidades clave','habilidades','Lo que se espera de cada uno\u2026']].forEach(function(b){
     x+='<div class="bloque"><div class="banda">'+b[0]+'</div><div class="caja">'
-      +ctLista(ct[b[1]], b[1], b[2])+'</div></div>';
+      +panal(ct[b[1]], b[1], b[2])+'</div></div>';
   });
 
-  // Ficha de cada miembro
+  // Quien es quien: tarjetas para entrar en cada ficha
+  x+='<div class="bloque"><div class="banda">Qui\u00e9n es qui\u00e9n</div><div class="caja">';
   if(!ct.miembros.length){
-    x+='<div class="bloque"><div class="caja" style="padding:18px;text-align:center;font-size:12px;color:var(--text3);">'
-      +'Todav\u00eda no hay nadie. A\u00f1ade un miembro, o tr\u00e1elos de tu equipo si ya est\u00e1n registrados.'
-      +'</div></div>';
+    x+='<div style="padding:14px;text-align:center;font-size:12px;color:var(--text3);">'
+      +'Todav\u00eda no hay nadie. A\u00f1ade un miembro, o tr\u00e1elos de tu equipo si ya est\u00e1n registrados.</div>';
+  } else {
+    x+='<div class="ct-rej">'+ct.miembros.map(function(m){
+      return '<div class="ct-cab" style="cursor:pointer;align-items:center;gap:10px;" onclick="ctAbre(\''+m.id+'\')">'
+        +'<div class="ct-foto" style="width:52px;height:52px;">'
+          +(m.foto?'<img src="'+esc(m.foto)+'" alt="">':'<span class="ini" style="font-size:18px;">'+esc(ctIni(m.nombre))+'</span>')
+        +'</div>'
+        +'<div style="min-width:0;"><div style="font-size:13px;font-weight:600;">'+(esc(m.nombre)||'Sin nombre')+'</div>'
+        +'<div style="font-size:10px;color:var(--text3);">'+(esc(m.cargo)||'Sin cargo')+'</div>'
+        +'<div style="font-size:10px;color:var(--gold);">'+m.funciones.length
+          +(m.funciones.length===1?' funci\u00f3n':' funciones')+'</div></div></div>';
+    }).join('')+'</div>';
   }
-  ct.miembros.forEach(function(m,i){
-    const clave=ctCatDe(m.cargo);
-    x+='<div class="bloque"><div class="banda">'+(esc(m.nombre)||'Sin nombre')
-      +(m.cargo?' <span style="font-weight:400;opacity:.85;">\u00b7 '+esc(m.cargo)+'</span>':'')+'</div>'
-      +'<div class="caja">'
-      +'<div class="ct-cab">'
-        +'<div class="mf" style="flex:1;min-width:150px;"><label>Nombre</label>'+ctTexto('miembros.'+i+'.nombre','Nombre y apellidos')+'</div>'
-        +'<div class="mf" style="flex:1;min-width:150px;"><label>Cargo</label>'
-          +'<input class="val" list="ct-cargos" value="'+esc(m.cargo)+'" placeholder="Cargo"'
-          +' oninput="ctCargo('+i+',this.value)"></div>'
-        +'<button class="btn btn-ghost no-print" onclick="ctBorra('+i+')" title="Quitar del cuerpo t\u00e9cnico">\u2715</button>'
-      +'</div>'
-      +'<div style="font-size:10px;color:var(--text3);margin:8px 0 2px;">FUNCIONES</div>'
-      +ctLista(m.funciones,'miembros.'+i+'.funciones','Funci\u00f3n\u2026')
-      +'<button class="btn btn-ghost no-print" id="ct-sug-'+i+'" style="margin-top:6px;" onclick="ctSugiere('+i+',0)">'
-        +(clave?'\u2913 Funciones del cargo':'\u2913 Ver funciones')+'</button>'
-      +'</div></div>';
-  });
+  x+='</div></div>';
 
   // Cuadrante semanal
   x+='<div class="bloque"><div class="banda">Cuadrante semanal</div>';
@@ -2339,7 +2576,7 @@ function pintaCT(){
 
   x+='<datalist id="ct-cargos">'+CT_CARGOS.map(function(c){ return '<option value="'+esc(c)+'">'; }).join('')+'</datalist>';
   x+='</div>';
-  h.innerHTML=x;
+  return x;
 }
 
 // ── Cuando la nube trae datos ──
