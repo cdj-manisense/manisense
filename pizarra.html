@@ -2924,12 +2924,8 @@ function iiKey(e,s){
   if(e.key!=='Enter')return;
   e.preventDefault();
   const inp=document.getElementById('ii'+s);const v=inp.value.trim();if(!v)return;
-  if(s==='p')iP.push(v);else iS.push(v);inp.value='';renderII(s);
-  const fp=document.getElementById('fase-p').value;
-  const fs=document.getElementById('fase-s').value;
-  if(s==='p'&&fp) addMDJ(fp,v);
-  if(s==='s'&&fs) addMDJ(fs,v); // secondary stored under secondary phase key
-  renderMDJ();
+  inp.value='';
+  anadePrincipio(s,v);
 }
 function renderII(s){
   const w=document.getElementById('it'+s);const inp=document.getElementById('ii'+s);
@@ -2943,11 +2939,147 @@ function renderII(s){
 function rmII(s,i){if(s==='p')iP.splice(i,1);else iS.splice(i,1);renderII(s);}
 
 // ============ MDJ ============
+// Los principios se guardan por FASE (OF-ORG, OF-TR, DEF-ORG, DEF-TR, ABP-OF,
+// ABP-DEF), no por momento. El desplegable de fases da el momento
+// (OF-ORG-SB...), asi que hay que traducirlo antes de guardar o de buscar; si
+// no, lo que se anade no aparece ni en el Modelo de Juego ni en la lista para
+// elegir hasta recargar la pagina.
+const MDJ_BASE={'OF-ORG-SB':'OF-ORG','OF-ORG-PR':'OF-ORG','OF-ORG-FI':'OF-ORG',
+  'OF-TR-CA':'OF-TR','OF-TR-IO':'OF-TR',
+  'DEF-ORG-SB':'DEF-ORG','DEF-ORG-PR':'DEF-ORG','DEF-ORG-FI':'DEF-ORG',
+  'DEF-TR-PR':'DEF-TR','DEF-TR-PP':'DEF-TR','DEF-TR-RE':'DEF-TR'};
+function faseBase(k){ return MDJ_BASE[k]||k||''; }
+
 function addMDJ(k,v){
-  // Store under the phase key — no principal/secondary distinction
+  k=faseBase(k); if(!k) return;
   if(!mdj[k])mdj[k]=[];
   if(!mdj[k].includes(v))mdj[k].push(v);
   localStorage.setItem('pz_mdj',JSON.stringify(mdj));
+}
+
+// ── Control de principios repetidos ──────────────────────────────
+// "Salida en corto" y "salidas cortas" son lo mismo escrito de dos maneras.
+// Se comparan sin tildes, sin mayusculas, sin palabras vacias y sin el plural,
+// y ademas con las palabras ordenadas, para que "ampliar el campo" y "campo
+// amplio" tambien se crucen.
+const MDJ_VACIAS=['de','del','la','el','los','las','un','una','unos','unas','y','o','u',
+  'a','al','en','con','por','para','que','se','su','sus','lo','mas','muy','desde','hasta'];
+function mdjNorm(s){
+  return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/[^a-z0-9\u00f1 ]+/g,' ').replace(/\s+/g,' ').trim();
+}
+function mdjPalabras(s){
+  return mdjNorm(s).split(' ')
+    .filter(function(w){ return w && MDJ_VACIAS.indexOf(w)<0; })
+    .map(function(w){ return w.length>4?w.replace(/(es|s)$/,''):w; });
+}
+function mdjClave(s){ return mdjPalabras(s).slice().sort().join(' '); }
+function mdjDist(a,b){
+  const m=a.length, n=b.length;
+  if(!m) return n; if(!n) return m;
+  let fila=new Array(n+1);
+  for(let j=0;j<=n;j++) fila[j]=j;
+  for(let i=1;i<=m;i++){
+    let ant=fila[0]; fila[0]=i;
+    for(let j=1;j<=n;j++){
+      const tmp=fila[j];
+      fila[j]=Math.min(fila[j]+1, fila[j-1]+1, ant+(a[i-1]===b[j-1]?0:1));
+      ant=tmp;
+    }
+  }
+  return fila[n];
+}
+function mdjParecido(a,b){
+  const ka=mdjClave(a), kb=mdjClave(b);
+  if(!ka||!kb) return 0;
+  if(ka===kb) return 1;
+  const A=mdjPalabras(a), B=mdjPalabras(b);
+  let comunes=0;
+  A.forEach(function(w){ if(B.indexOf(w)>=0) comunes++; });
+  const union=new Set(A.concat(B)).size;
+  const jac=union?comunes/union:0;
+  const lev=1-(mdjDist(ka,kb)/Math.max(ka.length,kb.length));
+  return Math.max(jac,lev);
+}
+// Devuelve los principios ya registrados que se parecen, primero los de la
+// misma fase.
+function mdjSimilares(v,k){
+  const out=[];
+  Object.keys(mdj).forEach(function(f){
+    (mdj[f]||[]).forEach(function(s){
+      const p=mdjParecido(v,s);
+      if(p>=0.62) out.push({texto:s, fase:f, p:p, misma:(f===k)});
+    });
+  });
+  out.sort(function(a,b){ return (b.misma-a.misma) || (b.p-a.p); });
+  return out.slice(0,4);
+}
+
+function ponPrincipio(s,v,k){
+  const arr = s==='p'?iP:iS;
+  if(arr.indexOf(v)<0) arr.push(v);
+  renderII(s);
+  if(k) addMDJ(k,v);
+  renderMDJ();
+}
+
+function anadePrincipio(s,v){
+  const fk = s==='p'
+    ? (document.getElementById('fase-p')||{}).value
+    : (document.getElementById('fase-s')||{}).value;
+  const k = faseBase(fk);
+  const sim = mdjSimilares(v,k);
+  const clave = mdjClave(v);
+  const igual = sim.find(function(x){ return x.misma && mdjClave(x.texto)===clave; });
+  if(igual){
+    ponPrincipio(s, igual.texto, k);
+    if(typeof notify==='function') notify('Ya estaba registrado: \u00ab'+igual.texto+'\u00bb');
+    return;
+  }
+  if(sim.length){ pidePrincipio(s,v,k,sim); return; }
+  ponPrincipio(s,v,k);
+}
+
+// Ventana que pregunta si el principio nuevo es uno que ya existe.
+function pidePrincipio(s,v,k,sim){
+  const vl=document.createElement('div');
+  vl.id='princ-velo';
+  vl.style.cssText='position:fixed;inset:0;background:rgba(6,10,20,.76);z-index:9000;display:flex;'+
+    'align-items:center;justify-content:center;padding:16px;';
+  const etiqueta=function(f){ return ({'OF-ORG':'Organizaci\u00f3n Ofensiva','OF-TR':'Transici\u00f3n Ofensiva',
+    'DEF-ORG':'Organizaci\u00f3n Defensiva','DEF-TR':'Transici\u00f3n Defensiva',
+    'ABP-OF':'ABP Ofensiva','ABP-DEF':'ABP Defensiva'})[f]||f; };
+  vl.innerHTML=
+    '<div style="background:var(--surface,#1e2d40);border:1px solid var(--border,rgba(200,168,75,.3));'+
+      'border-radius:10px;width:min(460px,96vw);box-shadow:0 18px 50px rgba(0,0,0,.6);">'+
+      '<div style="padding:11px 14px;border-bottom:1px solid var(--border,rgba(200,168,75,.3));'+
+        'font-family:\'Barlow Condensed\',sans-serif;font-size:16px;letter-spacing:.06em;'+
+        'text-transform:uppercase;color:var(--gold,#C8A84B);">Principio parecido</div>'+
+      '<div style="padding:14px;font-size:12px;color:var(--text,#c8c0b0);line-height:1.55;">'+
+        'Vas a a\u00f1adir <b>'+_esc(v)+'</b>. Ya tienes registrado algo parecido:'+
+      '</div>'+
+      '<div style="padding:0 14px 14px;display:flex;flex-direction:column;gap:7px;">'+
+        sim.map(function(x,i){
+          return '<button data-i="'+i+'" class="princ-usar" style="padding:9px 10px;background:transparent;'+
+            'color:#C8A84B;border:1px solid rgba(200,168,75,0.45);border-radius:7px;font-size:12px;'+
+            'font-weight:700;cursor:pointer;text-align:left;">Usar \u00ab'+_esc(x.texto)+'\u00bb'+
+            (x.misma?'':'<span style="display:block;font-weight:400;font-size:10px;opacity:.75;">est\u00e1 en '+etiqueta(x.fase)+'</span>')+
+            '</button>';
+        }).join('')+
+        '<button id="princ-nuevo" style="padding:10px;background:#C8A84B;color:#0d1530;border:none;'+
+          'border-radius:7px;font-size:12px;font-weight:800;cursor:pointer;">A\u00f1adir \u00ab'+_esc(v)+'\u00bb como principio nuevo</button>'+
+        '<button id="princ-nada" style="padding:8px;background:transparent;color:var(--text3);'+
+          'border:none;font-size:11px;cursor:pointer;">Cancelar</button>'+
+      '</div>'+
+    '</div>';
+  document.body.appendChild(vl);
+  const cierra=function(){ const x=document.getElementById('princ-velo'); if(x) x.remove(); };
+  vl.addEventListener('click', function(e){ if(e.target===vl) cierra(); });
+  vl.querySelectorAll('.princ-usar').forEach(function(b){
+    b.onclick=function(){ cierra(); ponPrincipio(s, sim[+b.getAttribute('data-i')].texto, k); };
+  });
+  document.getElementById('princ-nuevo').onclick=function(){ cierra(); ponPrincipio(s,v,k); };
+  document.getElementById('princ-nada').onclick=cierra;
 }
 const FL={'OF-ORG-SB':'Salida de Balón','OF-ORG-PR':'Progresión','OF-ORG-FI':'Finalización','OF-TR-CA':'Contrataque','OF-TR-IO':'Iniciar Org. Ofensiva','DEF-ORG-SB':'Def. Salida de Balón','DEF-ORG-PR':'Def. Progresión','DEF-ORG-FI':'Def. Finalización','DEF-TR-PR':'Presionar','DEF-TR-PP':'Presionar y Replegar','DEF-TR-RE':'Replegar','ABP-OF':'ABP Ofensiva','ABP-DEF':'ABP Defensiva'};
 function renderMDJ(){
@@ -3082,8 +3214,7 @@ function onFS(){
 function showMDJSuggestions(side, faseKey){
   const box=document.getElementById('mdj-suggest-'+side);
   if(!box)return;
-  const km={'OF-ORG-SB':'OF-ORG','OF-ORG-PR':'OF-ORG','OF-ORG-FI':'OF-ORG','OF-TR-CA':'OF-TR','OF-TR-IO':'OF-TR','DEF-ORG-SB':'DEF-ORG','DEF-ORG-PR':'DEF-ORG','DEF-ORG-FI':'DEF-ORG','DEF-TR-PR':'DEF-TR','DEF-TR-PP':'DEF-TR','DEF-TR-RE':'DEF-TR'};
-  const mdjKey=km[faseKey]||faseKey;
+  const mdjKey=faseBase(faseKey);
   const subs=mdj[mdjKey]||[];
   const current=side==='p'?iP:iS;
   const available=subs.filter(s=>!current.includes(s));
