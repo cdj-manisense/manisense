@@ -89,6 +89,12 @@ body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,san
 .right-panel{width:285px;background:var(--bg2);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;flex-shrink:0;transition:transform .25s ease;}
 .panel-header{padding:9px 12px 7px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
 .panel-title{font-size:10px;font-weight:700;color:var(--gold);letter-spacing:1.2px;text-transform:uppercase;}
+/* Paleta de colores: los que ya estan en el dibujo y los ultimos usados */
+.pal-box{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;}
+.pal-t{font-size:9px;color:var(--text3);width:100%;margin:0 0 1px;}
+.pal-c{width:17px;height:17px;border-radius:3px;border:1px solid rgba(255,255,255,0.28);
+  cursor:pointer;padding:0;line-height:0;}
+.pal-c:hover{outline:2px solid var(--gold);outline-offset:1px;}
 .panel-close{display:none;background:none;border:none;color:var(--text2);cursor:pointer;font-size:20px;padding:0;line-height:1;}
 .panel-body{flex:1;min-height:0;overflow-y:auto;padding:8px;-webkit-overflow-scrolling:touch;}
 /* Barra de desplazamiento bien visible: con un raton sin rueda, o si el
@@ -4276,6 +4282,93 @@ function ventanaImportar(nuevas, fichero){
 }
 
 function _esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+// ════ PALETA DE COLORES ════
+// Debajo de cada selector de color salen, para pinchar directamente, los
+// colores que ya se estan usando en el dibujo (los petos, los dorsales, las
+// lineas...) y los ultimos que se han elegido. No hay que tocar cada panel:
+// esto engancha solo a cualquier <input type="color"> que aparezca.
+const PAL_KEY='pz_colores';
+function palLee(){
+  try{ const a=JSON.parse(localStorage.getItem(PAL_KEY)||'[]'); return Array.isArray(a)?a:[]; }
+  catch(e){ return []; }
+}
+function palGuarda(c){
+  c=palHex(c); if(!c) return;
+  let a=palLee().filter(function(x){ return x!==c; });
+  a.unshift(c);
+  localStorage.setItem(PAL_KEY, JSON.stringify(a.slice(0,12)));
+}
+// Deja cualquier color en #rrggbb, que es lo unico que acepta un input color.
+function palHex(c){
+  if(!c) return '';
+  c=String(c).trim();
+  let m=/^#([0-9a-f]{3})$/i.exec(c);
+  if(m) return ('#'+m[1][0]+m[1][0]+m[1][1]+m[1][1]+m[1][2]+m[1][2]).toLowerCase();
+  m=/^#[0-9a-f]{6}$/i.exec(c);
+  if(m) return c.toLowerCase();
+  m=/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(c);
+  if(m) return '#'+[1,2,3].map(function(i){
+    return ('0'+Math.min(255,+m[i]).toString(16)).slice(-2); }).join('').toLowerCase();
+  return '';
+}
+// Recorre los elementos del campo y se queda con cualquier propiedad que sea
+// un color. Asi no hay que ir nombrando stroke, fill, numColor, coneColor...
+function palEnUso(){
+  const out=[];
+  function mete(v){ const h=palHex(v); if(h && out.indexOf(h)<0) out.push(h); }
+  function mira(o){
+    if(!o || typeof o!=='object') return;
+    Object.keys(o).forEach(function(k){
+      const v=o[k];
+      if(typeof v==='string' && /^(#|rgba?\()/.test(v.trim())) mete(v);
+    });
+  }
+  try{ if(typeof ELS!=='undefined' && Array.isArray(ELS)) ELS.forEach(mira); }catch(e){}
+  try{ if(typeof LINES!=='undefined' && Array.isArray(LINES)) LINES.forEach(mira); }catch(e){}
+  return out.slice(0,12);
+}
+function palPinta(inp){
+  if(!inp || inp.dataset.pal) return;
+  inp.dataset.pal='1';
+  // Lo que elija a mano queda guardado para la proxima vez.
+  inp.addEventListener('change', function(){ palGuarda(inp.value); });
+  const uso=palEnUso();
+  const rec=palLee().filter(function(c){ return uso.indexOf(c)<0; });
+  if(!uso.length && !rec.length) return;
+  const box=document.createElement('div');
+  box.className='pal-box';
+  function fila(titulo,cols){
+    if(!cols.length) return '';
+    return '<div class="pal-t">'+titulo+'</div>'+cols.map(function(c){
+      return '<button type="button" class="pal-c" data-c="'+c+'" title="'+c+'" style="background:'+c+'"></button>';
+    }).join('');
+  }
+  box.innerHTML=fila('En el dibujo',uso)+fila('Usados antes',rec.slice(0,12));
+  box.querySelectorAll('.pal-c').forEach(function(b){
+    b.onclick=function(e){
+      e.preventDefault(); e.stopPropagation();
+      inp.value=b.getAttribute('data-c');
+      inp.dispatchEvent(new Event('input',{bubbles:true}));
+      inp.dispatchEvent(new Event('change',{bubbles:true}));
+    };
+  });
+  const cont=(inp.closest && inp.closest('.fg')) || inp.parentNode;
+  if(cont) cont.appendChild(box);
+}
+let palPend=false;
+function palRevisa(){
+  if(palPend) return;
+  palPend=true;
+  requestAnimationFrame(function(){
+    palPend=false;
+    document.querySelectorAll('input[type=color]').forEach(palPinta);
+  });
+}
+try{
+  new MutationObserver(palRevisa).observe(document.documentElement,{childList:true,subtree:true});
+}catch(e){}
+palRevisa();
 
 function meteTareas(nuevas){
   if(!nuevas.length) return;
