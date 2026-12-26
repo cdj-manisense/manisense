@@ -2181,12 +2181,19 @@ function ctLimpia(m){
           foto:String(m.foto||''),
           motivacion:String(m.motivacion||''), aporta:String(m.aporta||''), crecer:String(m.crecer||''),
           funciones:Array.isArray(m.funciones)?m.funciones.map(String):[],
-          objetivos:Array.isArray(m.objetivos)?m.objetivos.map(ctObj):[],
+          objetivos:(Array.isArray(m.objetivos)&&m.objetivos.length)?m.objetivos.map(ctObj):[ctObj({})],
           reuniones:Array.isArray(m.reuniones)?m.reuniones.map(ctReu):[],
           semana:s};
 }
-function ctObj(o){ o=o||{}; return {titulo:String(o.titulo||''), como:String(o.como||''),
-  plazo:String(o.plazo||''), estado:String(o.estado||'activo')}; }
+// Mismo modelo que los objetivos de los jugadores: un aspecto y tres por ques.
+// Lo que se guardo con el modelo anterior (como / plazo) se recoloca en A y B.
+function ctObj(o){
+  o=o||{};
+  return {id:String(o.id||('o'+Date.now().toString(36)+Math.random().toString(36).slice(2,6))),
+          titulo:String(o.titulo||''),
+          a:String(o.a||o.como||''), b:String(o.b||o.plazo||''), c:String(o.c||''),
+          estado:String(o.estado||'activo'), alta:String(o.alta||''), logro:String(o.logro||'')};
+}
 function ctReu(r){ r=r||{}; return {fecha:String(r.fecha||''), proxima:String(r.proxima||''),
   feedback:String(r.feedback||'')}; }
 function ctIni(n){
@@ -2321,7 +2328,53 @@ function ctQuitaFoto(id){
 
 // ── Objetivos y reuniones ──
 function ctAnadeObj(i){ ct.miembros[i].objetivos.push(ctObj({})); guardaCT(); pintaCT(); }
-function ctQuitaObj(i,j){ ct.miembros[i].objetivos.splice(j,1); guardaCT(); pintaCT(); }
+function ctConsigue(i,j){
+  const o=ct.miembros[i].objetivos[j]; if(!o) return;
+  if(!(o.titulo||'').trim()){ avisa('Escribe primero el objetivo'); return; }
+  if(!confirm('\u00bfDar por conseguido "'+o.titulo+'"?\nPasa a la lista de conseguidos y se puede reabrir.')) return;
+  o.estado='conseguido'; o.logro=hoyISO();
+  const m=ct.miembros[i];
+  if(!m.objetivos.some(function(x){ return x.estado==='activo'; })) m.objetivos.push(ctObj({}));
+  guardaCT(); pintaCT(); avisa('Objetivo conseguido');
+}
+function ctReabre(i,id){
+  const o=ct.miembros[i].objetivos.find(function(x){ return x.id===id; }); if(!o) return;
+  o.estado='activo'; o.logro='';
+  guardaCT(); pintaCT(); avisa('Objetivo reabierto');
+}
+function ctQuitaObj(i,j){
+  const m=ct.miembros[i], o=m.objetivos[j]; if(!o) return;
+  if(!confirm('\u00bfQuitar este objetivo del todo?\nSi lo que quieres es archivarlo, usa "Conseguido".')) return;
+  m.objetivos.splice(j,1);
+  if(!m.objetivos.some(function(x){ return x.estado==='activo'; })) m.objetivos.push(ctObj({}));
+  guardaCT(); pintaCT();
+}
+function ctBorraConseguido(i,id){
+  const m=ct.miembros[i];
+  const j=m.objetivos.findIndex(function(x){ return x.id===id; }); if(j<0) return;
+  if(!confirm('\u00bfBorrar del historial?')) return;
+  m.objetivos.splice(j,1); guardaCT(); pintaCT();
+}
+// Tarjeta de objetivo, calcada de la del jugador: aspecto y tres por ques.
+function ctBloqueObjetivo(i,j,o,n){
+  return '<div class="bloque obj">'
+    +'<div class="banda" style="display:flex;align-items:center;gap:8px;">'
+      +'<span style="flex:1;text-align:left;">Objetivo '+n+' \u00b7 \u00bfpor qu\u00e9s?</span>'
+      +'<span class="no-print" style="display:flex;gap:4px;">'
+        +'<button class="mini" title="Dar por conseguido" onclick="ctConsigue('+i+','+j+')">\u2713 Conseguido</button>'
+        +'<button class="mini" title="Quitar objetivo" onclick="ctQuitaObj('+i+','+j+')">\u2715</button>'
+      +'</span></div>'
+    +'<div class="caja">'
+      +'<div class="fila" style="grid-template-columns:150px 1fr;"><div class="et oscura">Aspecto</div>'
+        +ctTexto('miembros.'+i+'.objetivos.'+j+'.titulo','Define el objetivo en una frase')+'</div>'
+      +'<div class="fila" style="grid-template-columns:150px 1fr;"><div class="et">A / Por qu\u00e9 1</div>'
+        +ctTexto('miembros.'+i+'.objetivos.'+j+'.a','')+'</div>'
+      +'<div class="fila" style="grid-template-columns:150px 1fr;"><div class="et">B / Por qu\u00e9 2</div>'
+        +ctTexto('miembros.'+i+'.objetivos.'+j+'.b','')+'</div>'
+      +'<div class="fila" style="grid-template-columns:150px 1fr;"><div class="et">C / Por qu\u00e9 3</div>'
+        +ctTexto('miembros.'+i+'.objetivos.'+j+'.c','')+'</div>'
+    +'</div></div>';
+}
 function ctAnadeReu(i){ ct.miembros[i].reuniones.push(ctReu({})); guardaCT(); pintaCT(); }
 function ctQuitaReu(i,j){ ct.miembros[i].reuniones.splice(j,1); guardaCT(); pintaCT(); }
 
@@ -2472,37 +2525,56 @@ function hojaMiembro(m,i){
     +'<div style="font-size:10px;color:var(--text3);margin-top:8px;" class="no-print">Para tenerlo delante al repartir los roles.</div>'
     +'</div></div>';
 
-  x+='<div class="bloque"><div class="banda">Objetivos individuales de mejora</div><div class="caja">';
-  if(!m.objetivos.length){
-    x+='<div style="font-size:11px;color:var(--text3);padding:6px 0;">Sin objetivos todav\u00eda.</div>';
-  }
-  m.objetivos.forEach(function(o,j){
-    x+='<div class="ct-fila">'
-      +'<div class="mf"><label>Objetivo</label>'+ctTexto('miembros.'+i+'.objetivos.'+j+'.titulo','Qu\u00e9 quiere mejorar\u2026')+'</div>'
-      +'<div class="mf"><label>Plazo</label>'+ctTexto('miembros.'+i+'.objetivos.'+j+'.plazo','Ej: fin de la 1\u00aa vuelta')+'</div>'
-      +'<div class="mf"><label>C\u00f3mo</label>'+ctTexto('miembros.'+i+'.objetivos.'+j+'.como','Acciones concretas\u2026')+'</div>'
-      +'<button class="ct-x no-print" onclick="ctQuitaObj('+i+','+j+')" title="Quitar">\u2715</button>'
-      +'</div>';
-  });
-  x+='<button class="btn btn-ghost no-print" onclick="ctAnadeObj('+i+')">+ A\u00f1adir objetivo</button>'
-    +'</div></div>';
+  // Objetivos: el mismo dise\u00f1o que los de los jugadores \u2014 tarjetas de
+  // aspecto y por ques a dos columnas, y los conseguidos en una tabla aparte.
+  const act=[], log=[];
+  m.objetivos.forEach(function(o,j){ (o.estado==='conseguido'?log:act).push({o:o,j:j}); });
 
-  x+='<div class="bloque"><div class="banda">Reuniones</div><div class="caja">';
-  if(!m.reuniones.length){
-    x+='<div style="font-size:11px;color:var(--text3);padding:6px 0;">Sin reuniones apuntadas.</div>';
+  x+='<div class="bloque no-print" style="display:flex;align-items:center;gap:10px;margin:14px 0 6px;">'
+    +'<span style="font-family:\'Barlow Condensed\',sans-serif;font-size:12px;font-weight:700;letter-spacing:1.5px;'
+      +'text-transform:uppercase;color:var(--gold);">Objetivos en marcha ('+act.length+')</span>'
+    +'<button class="btn btn-ghost" onclick="ctAnadeObj('+i+')">+ A\u00f1adir objetivo</button></div>';
+  const c1=[], c2=[];
+  act.forEach(function(z,k){ (k%2?c2:c1).push(ctBloqueObjetivo(i,z.j,z.o,k+1)); });
+  x+='<div class="dos"><div>'+c1.join('')+'</div><div>'+c2.join('')+'</div></div>';
+
+  if(log.length){
+    x+='<div class="bloque logrados"><div class="banda" style="background:#1a5c1a;border-bottom-color:#2ecc40;">'
+      +'Objetivos conseguidos ('+log.length+')</div>'
+      +'<table class="t"><thead><tr>'
+        +'<th style="width:40px;text-align:center;">N\u00ba</th><th>Objetivo</th>'
+        +'<th style="width:200px;">Por qu\u00e9s</th><th style="width:85px;">Conseguido</th>'
+        +'<th class="no-print" style="width:90px;"></th></tr></thead><tbody>'
+      +log.map(function(z,k){ return '<tr>'
+        +'<td class="tnum">'+(k+1)+'</td>'
+        +'<td><div class="val" style="color:#8fd18f;">'+esc(z.o.titulo)+'</div></td>'
+        +'<td><div class="val" style="font-size:10px;color:var(--text2);">'
+          +esc([z.o.a,z.o.b,z.o.c].filter(Boolean).join(' \u00b7 '))+'</div></td>'
+        +'<td><div class="val" style="text-align:center;">'+esc(fechaCorta(z.o.logro))+'</div></td>'
+        +'<td class="no-print" style="white-space:nowrap;">'
+          +'<button class="mini" title="Volver a ponerlo en marcha" onclick="ctReabre('+i+',\''+z.o.id+'\')">\u21a9</button>'
+          +'<button class="quitar-fila" title="Borrar del historial" onclick="ctBorraConseguido('+i+',\''+z.o.id+'\')">\u2715</button>'
+        +'</td></tr>'; }).join('')
+      +'</tbody></table></div>';
   }
-  m.reuniones.forEach(function(r,j){
-    x+='<div class="ct-fila">'
-      +'<div class="mf"><label>Fecha</label>'
-        +'<input class="val" type="date" value="'+esc(r.fecha)+'" oninput="ctPon(\'miembros.'+i+'.reuniones.'+j+'.fecha\', this.value)"></div>'
-      +'<div class="mf"><label>Pr\u00f3xima</label>'
-        +'<input class="val" type="date" value="'+esc(r.proxima)+'" oninput="ctPon(\'miembros.'+i+'.reuniones.'+j+'.proxima\', this.value)"></div>'
-      +'<div class="mf"><label>Lo hablado</label>'+ctTexto('miembros.'+i+'.reuniones.'+j+'.feedback','Acuerdos, impresiones\u2026')+'</div>'
-      +'<button class="ct-x no-print" onclick="ctQuitaReu('+i+','+j+')" title="Quitar">\u2715</button>'
-      +'</div>';
-  });
-  x+='<button class="btn btn-ghost no-print" onclick="ctAnadeReu('+i+')">+ Apuntar reuni\u00f3n</button>'
-    +'</div></div>';
+
+  x+='<div class="bloque"><div class="banda">Reuniones</div>'
+    +'<table class="t"><thead><tr>'
+      +'<th style="width:40px;text-align:center;">N\u00ba</th><th style="width:130px;">Fecha reuni\u00f3n</th>'
+      +'<th style="width:130px;">Pr\u00f3xima reuni\u00f3n</th><th>Feedback</th>'
+      +'<th class="no-print" style="width:34px;"></th>'
+    +'</tr></thead><tbody>'
+    +m.reuniones.map(function(r,j){ return '<tr>'
+      +'<td class="tnum">'+(j+1)+'</td>'
+      +'<td>'+ctTexto('miembros.'+i+'.reuniones.'+j+'.fecha','')+'</td>'
+      +'<td>'+ctTexto('miembros.'+i+'.reuniones.'+j+'.proxima','')+'</td>'
+      +'<td>'+ctTexto('miembros.'+i+'.reuniones.'+j+'.feedback','')+'</td>'
+      +'<td class="no-print"><button class="quitar-fila" onclick="ctQuitaReu('+i+','+j+')" title="Quitar">\u2715</button></td>'
+    +'</tr>'; }).join('')
+    +'</tbody></table>'
+    +(m.reuniones.length?'':'<div style="padding:12px;text-align:center;font-size:11px;color:var(--text3);">Sin reuniones todav\u00eda.</div>')
+    +'<div class="no-print" style="padding:7px;"><button class="btn btn-ghost" onclick="ctAnadeReu('+i+')">+ A\u00f1adir reuni\u00f3n</button></div>'
+  +'</div>';
 
   x+='<div class="bloque"><div class="banda">Su semana</div>'
     +'<table class="t"><thead><tr>'
