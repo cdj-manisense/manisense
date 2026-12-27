@@ -1393,7 +1393,50 @@ function crestLoad(){
   }
 }
 function crestClick(e){
-  document.getElementById('crest-file-input').click();
+  if(e && e.stopPropagation) e.stopPropagation();
+  var v=document.createElement('div');
+  v.id='crest-elige';
+  v.style.cssText='position:fixed;inset:0;background:rgba(6,10,20,.78);z-index:99999;display:flex;'
+    +'align-items:center;justify-content:center;padding:16px;';
+  var bt='display:block;width:100%;margin-bottom:8px;padding:11px;border-radius:7px;font-size:12px;'
+    +'font-weight:700;cursor:pointer;font-family:inherit;';
+  v.innerHTML='<div style="background:#1e2d40;border:1px solid rgba(200,168,75,.3);border-radius:10px;'
+      +'width:min(360px,94vw);padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.6);">'
+    +'<div style="font-family:\'Barlow Condensed\',sans-serif;font-size:17px;letter-spacing:.06em;'
+      +'text-transform:uppercase;color:#C8A84B;margin-bottom:12px;">Escudo del equipo</div>'
+    +'<button id="cr-archivo" style="'+bt+'background:#C8A84B;color:#0d1530;border:none;">Subir una imagen del ordenador</button>'
+    +'<button id="cr-enlace" style="'+bt+'background:transparent;color:#C8A84B;border:1px solid rgba(200,168,75,.45);">Pegar el enlace de una imagen</button>'
+    +'<button id="cr-nada" style="'+bt+'background:transparent;color:#8a93a5;border:none;margin-bottom:0;">Cancelar</button>'
+    +'</div>';
+  document.body.appendChild(v);
+  var cierra=function(){ var x=document.getElementById('crest-elige'); if(x) x.remove(); };
+  v.addEventListener('click', function(ev){ if(ev.target===v) cierra(); });
+  document.getElementById('cr-archivo').onclick=function(){ cierra(); document.getElementById('crest-file-input').click(); };
+  document.getElementById('cr-enlace').onclick=function(){ cierra(); crestDeEnlace(); };
+  document.getElementById('cr-nada').onclick=cierra;
+}
+
+// Escudo desde un enlace, sin descargarlo antes al ordenador.
+function crestDeEnlace(){
+  var url=prompt('Pega el enlace del escudo (empieza por http):');
+  if(url===null) return;
+  if(!window.OIImagen){ alert('Recarga la p\u00e1gina e int\u00e9ntalo otra vez'); return; }
+  window.OIImagen.deEnlace(url, 200, function(d, soloEnlace){
+    crestPon(d);
+    if(soloEnlace) alert('Se ha guardado el enlace. Si esa web quita la imagen, el escudo desaparecer\u00e1.');
+  }, function(msg){ alert(msg); });
+}
+
+// Guardar el escudo y refrescar lo que se ve. Lo usan la subida y el enlace.
+function crestPon(dataUrl){
+  try{ localStorage.setItem('oi_team_crest', dataUrl); }
+  catch(e){ alert('No cabe: prueba con una imagen m\u00e1s peque\u00f1a'); return; }
+  var di=document.getElementById('crest-despacho-img');
+  var ni=document.getElementById('crest-nav-img');
+  var ai=document.getElementById('crest-add-icon');
+  if(di){ di.src=dataUrl; di.style.display='block'; di.style.width='100%'; di.style.height='100%'; di.style.objectFit='contain'; }
+  if(ni){ ni.src=dataUrl; ni.style.display='block'; if(ni.previousElementSibling) ni.previousElementSibling.style.display='none'; }
+  if(ai){ ai.style.display='none'; }
 }
 function crestFileChosen(e){
   var file = e.target.files && e.target.files[0];
@@ -1475,16 +1518,10 @@ function crestUploadV2(input){
       if(dataUrl.length > 100*1024*1.37){
         dataUrl = canvas.toDataURL('image/jpeg', 0.85);
       }
-      // Guardar
+      // Guardar y refrescar
       try{ localStorage.setItem('oi_team_crest', dataUrl); }
-      catch(e){ dataUrl=canvas.toDataURL('image/jpeg',0.6); localStorage.setItem('oi_team_crest',dataUrl); }
-      // Actualizar UI — inmediato y directo
-      var di=document.getElementById('crest-despacho-img');
-      var ni=document.getElementById('crest-nav-img');
-      var ai=document.getElementById('crest-add-icon');
-      if(di){ di.src=dataUrl; di.style.display='block'; di.style.width='100%'; di.style.height='100%'; di.style.objectFit='contain'; }
-      if(ni){ ni.src=dataUrl; ni.style.display='block'; if(ni.previousElementSibling) ni.previousElementSibling.style.display='none'; }
-      if(ai){ ai.style.display='none'; }
+      catch(e){ dataUrl=canvas.toDataURL('image/jpeg',0.6); }
+      crestPon(dataUrl);
     };
     img.src=ev.target.result;
   };
