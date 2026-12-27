@@ -158,6 +158,14 @@ var CSS = ''
 + '.oi-s-men button:hover{background:rgba(255,255,255,.07);color:#C8A84B;}'
 + '@media print{.oi-s-chip,.oi-s-men,.oi-s-velo{display:none !important;}}';
 
+var OI_LUZ_CSS = '.oi-s-luz{width:9px;height:9px;border-radius:50%;flex-shrink:0;'
+  +'background:#8a93a5;box-shadow:0 0 0 2px rgba(255,255,255,.08);}'
+  +'.oi-s-luz.ok{background:#2ecc40;}'
+  +'.oi-s-luz.pendiente{background:#f0a21c;}'
+  +'.oi-s-luz.subiendo{background:#7baaf7;animation:oiLat 1s ease-in-out infinite;}'
+  +'.oi-s-luz.fuera{background:#8a93a5;}'
+  +'@keyframes oiLat{0%,100%{opacity:1}50%{opacity:.25}}';
+
 function ponEstilos(){
   if(document.getElementById('oi-s-css')) return;
   var s = document.createElement('style');
@@ -283,6 +291,7 @@ function engancha(c){
 function valor(id){ var e = document.getElementById(id); return e ? e.value.trim() : ''; }
 
 function accion(a, b){
+  if(a === 'subir'){ subeAhora(b); return; }
   if(a === 'cuenta'){ location.href = 'cuenta.html'; return; }
   if(a === 'recuperar-ir'){ modo = 'recuperar'; pintaEntrar(); return; }
   if(a === 'volver'){ modo = 'entrar'; pintaEntrar(); return; }
@@ -452,7 +461,7 @@ function ponChip(){
   chip.id = 'oi-s-chip';
   chip.className = 'oi-s-chip no-print' + (barra ? '' : ' suelto');
   chip.title = 'Sesión de usuario';
-  chip.innerHTML = '<span>👤</span><b>' + esc(esp ? esp.nombre : (ses.email||'')) + '</b>';
+  chip.innerHTML = '<span class="oi-s-luz" id="oi-s-luz"></span><b>' + esc(esp ? esp.nombre : (ses.email||'')) + '</b>';
   chip.addEventListener('click', function(ev){ ev.stopPropagation(); menu(chip); });
   if(barra){
     // En la barra: se encoge si no cabe, en vez de desbordarla.
@@ -464,6 +473,51 @@ function ponChip(){
   } else {
     document.body.appendChild(chip);
   }
+  pintaLuz();
+  setInterval(pintaLuz, 4000);
+  if(!document.getElementById('oi-s-luz-css')){
+    var e=document.createElement('style'); e.id='oi-s-luz-css'; e.textContent=OI_LUZ_CSS;
+    document.head.appendChild(e);
+  }
+}
+
+// ── La lucecita de la nube ──────────────────────────────────────
+// Verde: todo lo de este dispositivo está en la nube. Ámbar: hay cambios sin
+// subir (se sube solo, pero así se ve). Girando: subiendo ahora mismo.
+function estadoNube(){
+  if(!ses) return 'fuera';
+  if(pzEnCurso) return 'subiendo';
+  if(pzPend() || pzLapidas().length) return 'pendiente';
+  return 'ok';
+}
+function pintaLuz(){
+  var l=document.getElementById('oi-s-luz'); if(!l) return;
+  var e=estadoNube();
+  l.className='oi-s-luz '+e;
+  l.title = e==='ok' ? 'Guardado en la nube'
+          : e==='pendiente' ? 'Hay cambios sin subir'
+          : e==='subiendo' ? 'Subiendo\u2026' : 'Sin sesi\u00f3n';
+}
+function cuandoUltima(){
+  var v=null; try{ v=localStorage.getItem(PZ_ULT); }catch(e){}
+  if(!v) return 'Nunca desde este dispositivo';
+  var d=new Date(v); if(isNaN(d)) return '\u2014';
+  var m=Math.round((Date.now()-d.getTime())/60000);
+  if(m<1) return 'Hace un momento';
+  if(m<60) return 'Hace '+m+' min';
+  if(m<1440) return 'Hace '+Math.round(m/60)+' h';
+  return d.toLocaleDateString('es-ES',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+}
+// Subir ahora, aunque no se haya marcado nada: subir solo añade y actualiza.
+function subeAhora(b){
+  if(b){ b.textContent='Subiendo\u2026'; b.disabled=true; }
+  pzMarca(true); pintaLuz();
+  pzSubeSiHay().then(function(){
+    pintaLuz();
+    var ok = !pzPend();
+    aviso(ok? 'Todo subido a la nube' : 'No se ha podido subir: se reintentar\u00e1 solo', ok?'':'mal');
+    var x=document.getElementById('oi-s-men'); if(x&&x.parentNode) x.parentNode.removeChild(x);
+  });
 }
 
 function menu(chip){
@@ -473,7 +527,13 @@ function menu(chip){
   d.id = 'oi-s-men'; d.className = 'oi-s-men no-print';
   d.innerHTML = '<div class="d">Usuario<br><b>' + esc(ses.email||'—') + '</b></div>'
     + (esp ? '<div class="d">Espacio<br><b>' + esc(esp.nombre) + '</b> · ' + esc(esp.rol||'') + '</div>' : '')
+    + '<div class="d">Nube<br><b>' + (
+        estadoNube()==='ok' ? 'Todo guardado' :
+        estadoNube()==='pendiente' ? 'Quedan cambios por subir' :
+        estadoNube()==='subiendo' ? 'Subiendo ahora\u2026' : 'Sin sesi\u00f3n'
+      ) + '</b><br>\u00daltima subida: ' + esc(cuandoUltima()) + '</div>'
     + '<hr>'
+    + '<button data-a="subir">\u2601 Subir ahora</button>'
     + '<button data-a="cuenta">Cuenta y equipo</button>'
     + '<button data-a="cambiar">Cambiar de espacio</button>'
     + '<button data-a="salir">Cerrar sesión</button>';
@@ -834,6 +894,9 @@ function pzArranca(){
     if(document.visibilityState === 'hidden') pzSubeSiHay();
   });
   setInterval(function(){ pzSubeSiHay(); }, 180000);
+
+  // Sin prisa y sin estorbar: se repasan las imagenes guardadas.
+  setTimeout(function(){ try{ imgRepasa(); }catch(e){} }, 6000);
 }
 
 // Se toma ya, mientras nadie ha podido escribir nada.
@@ -992,7 +1055,108 @@ function eligeImagen(titulo, alArchivo, alEnlace){
   v.querySelector('[data-q=nada]').onclick=cierra;
 }
 
-window.OIImagen = { deEnlace: imgDeEnlace, elige: eligeImagen };
+// ════ COMPRIMIR IMÁGENES ════
+// Un solo sitio para toda la app: mismo tamaño maximo y mismo criterio.
+// PNG si cabe (los escudos lo agradecen y las transparencias se conservan),
+// JPEG en cuanto pesa. 'src' puede ser un File o una imagen en texto (data:).
+function imgComprime(src, opc, ok, mal){
+  opc = opc || {};
+  var max    = opc.max    || 320;     // lado mayor, en pixeles
+  var tope   = opc.tope   || 60000;   // a partir de aqui se pasa a JPEG
+  var calid  = opc.calidad|| 0.82;
+
+  function trabaja(img){
+    try{
+      var w=img.naturalWidth||img.width, h=img.naturalHeight||img.height;
+      if(!w || !h){ if(mal) mal('La imagen est\u00e1 vac\u00eda'); return; }
+      var e=Math.min(1, max/Math.max(w,h));
+      var cw=Math.max(1,Math.round(w*e)), ch=Math.max(1,Math.round(h*e));
+      var cv=document.createElement('canvas'); cv.width=cw; cv.height=ch;
+      var cx=cv.getContext('2d');
+      cx.drawImage(img,0,0,cw,ch);
+      var d=cv.toDataURL('image/png');
+      // Con transparencia se aguanta mas el PNG: pasarla a JPEG le pone un
+      // fondo blanco, y un escudo recortado con cuadro blanco canta mucho.
+      var alfa = (d.length > tope) ? imgTieneAlfa(cx,cw,ch) : false;
+      if(d.length > (alfa ? Math.max(tope, 200000) : tope)){
+        if(alfa){
+          var cv2=document.createElement('canvas'); cv2.width=cw; cv2.height=ch;
+          var c2=cv2.getContext('2d');
+          c2.fillStyle='#fff'; c2.fillRect(0,0,cw,ch);
+          c2.drawImage(cv,0,0);
+          d=cv2.toDataURL('image/jpeg',calid);
+        } else {
+          d=cv.toDataURL('image/jpeg',calid);
+        }
+      }
+      ok(d, {ancho:cw, alto:ch, bytes:d.length});
+    }catch(e){ if(mal) mal('No se ha podido comprimir'); }
+  }
+  function conTexto(t){
+    var im=new Image();
+    im.onload=function(){ trabaja(im); };
+    im.onerror=function(){ if(mal) mal('No se ha podido leer la imagen'); };
+    im.src=t;
+  }
+  if(typeof src === 'string'){ conTexto(src); return; }
+  if(src && src.type && String(src.type).indexOf('image/')!==0){ if(mal) mal('Eso no es una imagen'); return; }
+  var fr=new FileReader();
+  fr.onload=function(e){ conTexto(e.target.result); };
+  fr.onerror=function(){ if(mal) mal('No se ha podido leer el archivo'); };
+  fr.readAsDataURL(src);
+}
+function imgTieneAlfa(cx,w,h){
+  try{
+    var d=cx.getImageData(0,0,w,h).data;
+    for(var i=3;i<d.length;i+=4){ if(d[i]<250) return true; }
+  }catch(e){ return true; }   // si no se puede mirar, se da por buena
+  return false;
+}
+
+// ── Repaso de lo que ya hay guardado ─────────────────────────────
+// Cada pantalla comprime a su manera, y las fotos viejas pueden pesar de mas.
+// Esto repasa en segundo plano lo guardado y encoge lo que se pase, venga de
+// donde venga. Solo toca imagenes claramente grandes, para no estropear nada.
+var IMG_LIMITE = 90000;    // mas de ~90 KB en texto: se encoge
+var IMG_CLAVES = ['oi_fichas','oi_ct','oi_team_crest','oi_jugadores_v1','oi_ooii'];
+
+function imgRepasa(){
+  if(!IMG_CLAVES.length) return;
+  var pendientes = [];
+  IMG_CLAVES.forEach(function(k){
+    var v=null; try{ v=localStorage.getItem(k); }catch(e){}
+    if(!v || v.indexOf('data:image/')<0) return;
+    var re=/data:image\/[a-z+]+;base64,[A-Za-z0-9+\/=]+/g, m, grandes=[];
+    while((m=re.exec(v))){ if(m[0].length > IMG_LIMITE) grandes.push(m[0]); }
+    if(grandes.length) pendientes.push({clave:k, grandes:grandes});
+  });
+  if(!pendientes.length) return;
+
+  var p = Promise.resolve();
+  pendientes.forEach(function(x){
+    p = p.then(function(){
+      var v=null; try{ v=localStorage.getItem(x.clave); }catch(e){}
+      if(!v) return;
+      var q = Promise.resolve(v);
+      x.grandes.forEach(function(g){
+        q = q.then(function(txt){
+          return new Promise(function(res){
+            imgComprime(g, {max:400, tope:60000}, function(nuevo){
+              res(nuevo.length < g.length ? txt.split(g).join(nuevo) : txt);
+            }, function(){ res(txt); });
+          });
+        });
+      });
+      return q.then(function(txt){
+        if(txt===v) return;
+        try{ localStorage.setItem(x.clave, txt); }catch(e){}
+      });
+    });
+  });
+}
+
+window.OIImagen = { deEnlace: imgDeEnlace, elige: eligeImagen,
+                    comprime: imgComprime, repasa: imgRepasa };
 
 window.OISesion = {
   datos: function(){ return {ses:ses, espacio:esp}; },
