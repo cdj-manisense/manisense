@@ -968,7 +968,31 @@ function imgDeEnlace(url, max, ok, mal){
   }).catch(conCrossOrigin);
 }
 
-window.OIImagen = { deEnlace: imgDeEnlace };
+// Ventanita de "¿archivo o enlace?". La usan la foto del jugador, la del
+// cuerpo tecnico y cualquier otra que venga despues.
+function eligeImagen(titulo, alArchivo, alEnlace){
+  var v=document.createElement('div');
+  v.style.cssText='position:fixed;inset:0;background:rgba(6,10,20,.78);z-index:99999;display:flex;'
+    +'align-items:center;justify-content:center;padding:16px;';
+  var bt='display:block;width:100%;margin-bottom:8px;padding:11px;border-radius:7px;font-size:12px;'
+    +'font-weight:700;cursor:pointer;font-family:inherit;';
+  v.innerHTML='<div style="background:#1e2d40;border:1px solid rgba(200,168,75,.3);border-radius:10px;'
+      +'width:min(360px,94vw);padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.6);">'
+    +'<div style="font-family:\'Barlow Condensed\',sans-serif;font-size:17px;letter-spacing:.06em;'
+      +'text-transform:uppercase;color:#C8A84B;margin-bottom:12px;">'+(titulo||'Imagen')+'</div>'
+    +'<button data-q="archivo" style="'+bt+'background:#C8A84B;color:#0d1530;border:none;">Subir una imagen del ordenador</button>'
+    +'<button data-q="enlace" style="'+bt+'background:transparent;color:#C8A84B;border:1px solid rgba(200,168,75,.45);">Pegar el enlace de una imagen</button>'
+    +'<button data-q="nada" style="'+bt+'background:transparent;color:#8a93a5;border:none;margin-bottom:0;">Cancelar</button>'
+    +'</div>';
+  document.body.appendChild(v);
+  var cierra=function(){ if(v.parentNode) v.parentNode.removeChild(v); };
+  v.addEventListener('click', function(ev){ if(ev.target===v) cierra(); });
+  v.querySelector('[data-q=archivo]').onclick=function(){ cierra(); if(alArchivo) alArchivo(); };
+  v.querySelector('[data-q=enlace]').onclick=function(){ cierra(); if(alEnlace) alEnlace(); };
+  v.querySelector('[data-q=nada]').onclick=cierra;
+}
+
+window.OIImagen = { deEnlace: imgDeEnlace, elige: eligeImagen };
 
 window.OISesion = {
   datos: function(){ return {ses:ses, espacio:esp}; },
