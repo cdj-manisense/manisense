@@ -694,6 +694,56 @@ function bloqueObjetivo(i,o,n){
     +'</div></div>';
 }
 
+// ── Tutores: quien del cuerpo tecnico lleva a este jugador ─────────────
+// Se eligen de los que ya estan dados de alta en la pestana de Cuerpo
+// Tecnico. Lo elegido se escribe en el mismo campo de siempre, separado por
+// puntos, asi que lo que hubiera escrito a mano no estorba ni se pierde.
+function eligeTutores(){
+  if(!ct.miembros.length){
+    avisa('Todav\u00eda no hay nadie en el cuerpo t\u00e9cnico');
+    return;
+  }
+  const puestos = String(valorDe('ct')||'').split(/\s*[\u00b7,;]\s*/)
+    .map(function(s){ return s.trim(); }).filter(Boolean);
+  const dentro = puestos.map(sinTildes);
+  let h='<div style="font-size:11px;color:var(--text3);margin-bottom:8px;">'
+    +'Marca qui\u00e9n lleva a este jugador. Pueden ser varios.</div><div class="ct-sug">';
+  ct.miembros.forEach(function(m,i){
+    const nom=(m.nombre||'').trim(); if(!nom) return;
+    const ya=dentro.indexOf(sinTildes(nom))>=0;
+    h+='<label class="ct-sug-i"><input type="checkbox" value="'+i+'"'+(ya?' checked':'')+'>'
+      +'<span>'+esc(nom)+(m.cargo?' <i style="color:var(--text3);font-style:normal;">\u00b7 '+esc(m.cargo)+'</i>':'')
+      +'</span></label>';
+  });
+  h+='</div>';
+  // Lo que haya escrito a mano y no sea nadie del cuerpo tecnico se respeta.
+  const sueltos = puestos.filter(function(p){
+    return !ct.miembros.some(function(m){ return sinTildes(m.nombre)===sinTildes(p); });
+  });
+  if(sueltos.length){
+    h+='<div style="font-size:10px;color:var(--text3);margin-top:8px;">'
+      +'Se conserva lo escrito a mano: '+esc(sueltos.join(' \u00b7 '))+'</div>';
+  }
+  h+='<div style="display:flex;gap:6px;margin-top:10px;">'
+    +'<button class="btn" onclick="ponTutores()">Guardar</button>'
+    +'<button class="btn btn-ghost" onclick="cierraMdl()">Cancelar</button></div>';
+  window.__tutSueltos = sueltos;
+  ponMdl('Cuerpo t\u00e9cnico del jugador', h);
+}
+function ponTutores(){
+  const elegidos=[];
+  document.querySelectorAll('.ct-sug input:checked').forEach(function(c){
+    const m=ct.miembros[parseInt(c.value,10)];
+    if(m && String(m.nombre||'').trim()) elegidos.push(m.nombre.trim());
+  });
+  const texto = (window.__tutSueltos||[]).concat(elegidos).join(' \u00b7 ');
+  pon('ct', texto);
+  guardaOoii();
+  cierraMdl(); pintaFicha();
+  avisa(elegidos.length? (elegidos.length===1?'1 tutor asignado':elegidos.length+' tutores asignados')
+                       : 'Sin nadie asignado');
+}
+
 // ── Conseguir, reabrir y quitar ──
 function consigue(i){
   const f=fichaDe(actual), o=f.objetivos[i]; if(!o) return;
@@ -1895,8 +1945,9 @@ function hojaOoii(p){
     +'<div class="cab-centro">'
       +'<div class="cab-tit">Valoración individual · Objetivos individuales</div>'
       +'<div class="caja" style="border-top:1px solid var(--border);border-radius:4px;">'
-        +'<div class="fila" style="grid-template-columns:110px 1fr;"><div class="et oscura">Cuerpo técnico</div>'
-          +campo('ct','Nombres del cuerpo técnico')+'</div>'
+        +'<div class="fila" style="grid-template-columns:110px 1fr auto;"><div class="et oscura">Cuerpo t\u00e9cnico</div>'
+          +campo('ct','Qui\u00e9n lleva a este jugador')
+          +'<button class="mini no-print" onclick="eligeTutores()" title="Elegir del cuerpo t\u00e9cnico">\u270e Elegir</button></div>'
         +'<div class="fila" style="grid-template-columns:110px 1fr 110px 1fr;">'
           +'<div class="et">Temporada</div>'+campo('temporada','2026-2027')
           +'<div class="et">Mote</div>'+campoF('mote','')+'</div>'
