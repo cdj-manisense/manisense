@@ -917,6 +917,59 @@ function arranca(){
   });
 }
 
+// ════ IMAGEN DESDE UN ENLACE ════
+// Para no tener que descargar antes la foto al ordenador. Se intenta traer la
+// imagen y guardarla dentro de la app (que es lo mejor: ya no depende de que
+// la web siga ahi). Muchas webs no dejan que otra pagina lea sus imagenes
+// (CORS), asi que si no se puede, se guarda el enlace tal cual, que para verla
+// si vale. El segundo argumento del 'ok' dice cual de las dos cosas ha pasado.
+function imgDeEnlace(url, max, ok, mal){
+  url = String(url||'').trim();
+  if(!/^https?:\/\//i.test(url)){ mal('Pega un enlace que empiece por http:// o https://'); return; }
+  max = max || 320;
+
+  function reduce(img){
+    try{
+      var w=img.naturalWidth||img.width, h=img.naturalHeight||img.height;
+      if(!w || !h) return null;
+      var e=Math.min(1, max/Math.max(w,h));
+      var cw=Math.max(1,Math.round(w*e)), ch=Math.max(1,Math.round(h*e));
+      var cv=document.createElement('canvas'); cv.width=cw; cv.height=ch;
+      cv.getContext('2d').drawImage(img,0,0,cw,ch);
+      var d=cv.toDataURL('image/png');          // PNG, que los escudos lo piden
+      if(d.length > 140000) d=cv.toDataURL('image/jpeg',0.85);
+      return d;
+    }catch(e){ return null; }                   // lienzo manchado: no se puede leer
+  }
+  function soloElEnlace(){
+    var im2=new Image();
+    im2.onload=function(){ ok(url, true); };
+    im2.onerror=function(){ mal('No se ha podido abrir esa imagen'); };
+    im2.src=url;
+  }
+  function conCrossOrigin(){
+    var im=new Image(); im.crossOrigin='anonymous';
+    im.onload=function(){ var d=reduce(im); if(d) ok(d,false); else soloElEnlace(); };
+    im.onerror=soloElEnlace;
+    im.src=url;
+  }
+
+  fetch(url, {mode:'cors'}).then(function(r){
+    if(!r.ok) throw 0; return r.blob();
+  }).then(function(b){
+    if(!/^image\//.test(b.type||'')) throw 0;
+    return new Promise(function(res,rej){
+      var fr=new FileReader();
+      fr.onload=function(e){ var im=new Image(); im.onload=function(){ res(im); }; im.onerror=rej; im.src=e.target.result; };
+      fr.onerror=rej; fr.readAsDataURL(b);
+    });
+  }).then(function(im){
+    var d=reduce(im); if(d) ok(d,false); else conCrossOrigin();
+  }).catch(conCrossOrigin);
+}
+
+window.OIImagen = { deEnlace: imgDeEnlace };
+
 window.OISesion = {
   datos: function(){ return {ses:ses, espacio:esp}; },
   traeJugadores: traeJugadores,
