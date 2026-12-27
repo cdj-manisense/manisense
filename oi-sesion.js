@@ -1173,11 +1173,14 @@ function imgRepasa(){
     p = p.then(function(){
       var v=null; try{ v=localStorage.getItem(x.clave); }catch(e){}
       if(!v) return;
+      // El escudo se ve a 30 px en la barra y a 13 mm en el papel: con 200
+      // basta y sobra. Las fotos de las fichas, a 400.
+      var tam = (x.clave==='oi_team_crest') ? 200 : 400;
       var q = Promise.resolve(v);
       x.grandes.forEach(function(g){
         q = q.then(function(txt){
           return new Promise(function(res){
-            imgComprime(g, {max:400, tope:60000}, function(nuevo){
+            imgComprime(g, {max:tam, tope:60000}, function(nuevo){
               res(nuevo.length < g.length ? txt.split(g).join(nuevo) : txt);
             }, function(){ res(txt); });
           });
