@@ -96,6 +96,12 @@ input.val{background:transparent;border:0;width:100%;box-sizing:border-box;font-
   font-size:12px;color:var(--text);outline:none;letter-spacing:.5px;}
 input.val::placeholder{color:var(--text3);font-style:italic;letter-spacing:0;}
 input.val.mal{color:#e05252;}
+/* Enlace de imagen en la foto del jugador */
+.cab-foto{position:relative;}
+.foto-enlace{position:absolute;left:3px;bottom:3px;background:rgba(27,42,107,.85);color:var(--gold);
+  border:1px solid rgba(200,168,75,.5);border-radius:4px;font-size:10px;line-height:1;
+  padding:3px 5px;cursor:pointer;opacity:0;transition:opacity .15s;}
+.cab-foto:hover .foto-enlace{opacity:1;}
 /* Cuerpo tecnico */
 .ct-cab{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;}
 .ct-cab .mf label, .ct-rej .mf label, .ct-fila .mf label{display:block;font-size:9px;
@@ -810,7 +816,21 @@ function cajaFoto(){
   const d=datosDe(actual);
   return '<div class="cab-foto" onclick="pideFoto()" title="Foto del jugador">'
     +(d.foto?'<img src="'+d.foto+'" alt="Foto"><div class="quitar-foto no-print" onclick="quitaFoto(event)">×</div>'
-            :'<div class="cab-ph">Foto<br>jugador</div>')+'</div>';
+            :'<div class="cab-ph">Foto<br>jugador</div>')
+    +'<div class="foto-enlace no-print" onclick="fotoDeEnlace(event)" title="Pegar el enlace de una imagen">\u2693</div>'
+    +'</div>';
+}
+// Foto desde un enlace, sin tener que descargarla antes.
+function fotoDeEnlace(ev){
+  if(ev) ev.stopPropagation();
+  const url=prompt('Pega el enlace de la imagen (empieza por http):');
+  if(url===null) return;
+  avisa('Trayendo la imagen\u2026');
+  window.OIImagen.deEnlace(url, 320, function(d, soloEnlace){
+    datosDe(actual).foto=d;
+    guardaFichas(); pintaFicha();
+    avisa(soloEnlace? 'Guardado el enlace: si la web lo quita, la foto desaparece' : 'Foto puesta');
+  }, function(msg){ avisa(msg); });
 }
 function hojaFicha(p){
   const d=datosDe(actual);
@@ -2320,6 +2340,17 @@ function ctFotoElegida(ev){
   };
   r.readAsDataURL(file);
 }
+// Lo mismo para el cuerpo tecnico: pegar el enlace y listo.
+function ctFotoDeEnlace(id){
+  const m=ct.miembros.find(function(x){ return x.id===id; }); if(!m) return;
+  const url=prompt('Pega el enlace de la imagen (empieza por http):');
+  if(url===null) return;
+  avisa('Trayendo la imagen\u2026');
+  window.OIImagen.deEnlace(url, 320, function(d, soloEnlace){
+    m.foto=d; guardaCT(); pintaCT(); pintaLista(document.getElementById('buscador').value);
+    avisa(soloEnlace? 'Guardado el enlace: si la web lo quita, la foto desaparece' : 'Foto puesta');
+  }, function(msg){ avisa(msg); });
+}
 function ctQuitaFoto(id){
   const m=ct.miembros.find(function(x){ return x.id===id; });
   if(!m || !m.foto) return;
@@ -2497,6 +2528,8 @@ function hojaMiembro(m,i){
     +'<div class="ct-foto" onclick="ctPideFoto(\''+m.id+'\')" title="Cambiar la foto">'
       +(m.foto?'<img src="'+esc(m.foto)+'" alt="">':'<span class="ini">'+esc(ctIni(m.nombre))+'</span>')
       +'<span class="cam no-print">'+(m.foto?'CAMBIAR':'FOTO')+'</span></div>'
+    +'<div class="no-print" style="align-self:center;">'
+      +'<button class="btn btn-ghost" onclick="ctFotoDeEnlace(\''+m.id+'\')" title="Pegar el enlace de una imagen">\u2693 Enlace</button></div>'
     +'<div style="flex:1;min-width:200px;">'
       +'<div class="mf"><label>Nombre</label>'+ctTexto('miembros.'+i+'.nombre','Nombre y apellidos','font-size:17px;font-weight:600;')+'</div>'
       +'<div class="mf" style="margin-top:6px;"><label>Cargo</label>'
