@@ -590,10 +590,34 @@ var PZ_LISTAS = {
       return {id_local:String(s.id), numero:(parseInt(s.num,10)||null),
               fecha:String(s.date||''), datos:s}; }}
 };
-var PZ_SUELTAS = ['pz_mdj','pz_tipos','pz_players','pz_plantilla_nombre','oi_ooii','oi_fichas','oi_partidos','oi_team_crest','oi_ct'];
+var PZ_SUELTAS = ['pz_mdj','pz_tipos','pz_players','pz_plantilla_nombre','oi_ooii','oi_fichas',
+                  'oi_partidos','oi_team_crest','oi_ct',
+                  // Planificacion semanal: se quedaba solo en el navegador.
+                  'oi_weekly_v2','oi_week_types_v1','oi_plan_tipos','pz_colores'];
+// La planificacion guarda ademas una clave por semana (el nombre y las franjas
+// horarias), asi que no se pueden nombrar una a una: van por el principio.
+var PZ_PREFIJOS = ['oi_wkname_','oi_franjas_'];
 var PZ_CLAVES  = {'pz_tasks_v3':1,'pz_sessions':1,'pz_mdj':1,'pz_tipos':1,
                   'pz_players':1,'pz_plantilla_nombre':1,'oi_ooii':1,'oi_fichas':1,
-                  'oi_partidos':1,'oi_team_crest':1,'oi_ct':1};
+                  'oi_partidos':1,'oi_team_crest':1,'oi_ct':1,
+                  'oi_weekly_v2':1,'oi_week_types_v1':1,'oi_plan_tipos':1,'pz_colores':1};
+
+function pzEsPrefijo(k){
+  for(var i=0;i<PZ_PREFIJOS.length;i++){ if(String(k||'').indexOf(PZ_PREFIJOS[i])===0) return true; }
+  return false;
+}
+// Las sueltas de verdad que hay AHORA en este navegador: las fijas mas las
+// que empiezan por uno de los prefijos.
+function pzSueltasAhora(){
+  var l = PZ_SUELTAS.slice();
+  try{
+    for(var i=0;i<localStorage.length;i++){
+      var k=localStorage.key(i);
+      if(pzEsPrefijo(k) && l.indexOf(k)<0) l.push(k);
+    }
+  }catch(e){}
+  return l;
+}
 
 var pzT = null, pzEnCurso = false;
 
@@ -609,7 +633,7 @@ var pzInicio = null;
 function pzFoto(){
   if(pzInicio) return pzInicio;
   var tenia = {};
-  PZ_SUELTAS.forEach(function(k){
+  pzSueltasAhora().forEach(function(k){
     try{ tenia[k] = localStorage.getItem(k) !== null; }catch(e){ tenia[k] = false; }
   });
   pzInicio = {pend: pzPend(), lapidas: pzLapidas().length,
@@ -635,20 +659,27 @@ function pzLapidas(){
 }
 // El escudo es una cadena base64, no JSON: se envuelve para que quepa
 // en la misma columna jsonb que el resto.
+// Hay claves que NO guardan JSON sino texto pelado (el escudo, el nombre de
+// la plantilla, el nombre de cada semana). Si se intenta leerlas como JSON
+// revienta y se quedan sin subir: por eso viajan envueltas en {v:'...'}.
+// (El nombre de la plantilla llevaba sin subirse por esto.)
+var PZ_TEXTO = {'oi_team_crest':1, 'pz_plantilla_nombre':1};
+function pzEsTexto(k){ return !!PZ_TEXTO[k] || String(k||'').indexOf('oi_wkname_')===0; }
+
 function pzLeeSuelta(k){
   try{
     var s = localStorage.getItem(k);
     if(s===null) return null;
-    if(k==='oi_team_crest') return {v:s};
+    if(pzEsTexto(k)) return {v:s};
     return JSON.parse(s);
   }catch(e){ return null; }
 }
 function pzEscribeSuelta(k, d){
   try{
     if(d===null || d===undefined) return false;
-    if(k==='oi_team_crest'){
+    if(pzEsTexto(k)){
       var v = (d && typeof d==='object') ? d.v : d;
-      if(!v) return false;
+      if(v===null || v===undefined) return false;
       localStorage.setItem(k, String(v)); return true;
     }
     localStorage.setItem(k, JSON.stringify(d)); return true;
@@ -746,7 +777,7 @@ function pzSube(){
       });
     });
     var aj = [];
-    PZ_SUELTAS.forEach(function(k){
+    pzSueltasAhora().forEach(function(k){
       var d = pzLeeSuelta(k);
       if(d===null || d===undefined) return;
       aj.push({espacio_id:e.id, clave:k, datos:d});
@@ -798,6 +829,10 @@ function pzBaja(){
       }
       PZ_SUELTAS.forEach(function(k){
         if(ajustes[k] !== undefined && pzEscribeSuelta(k, ajustes[k])) cambiadas.push(k);
+      });
+      Object.keys(ajustes).forEach(function(k){
+        if(PZ_SUELTAS.indexOf(k)<0 && pzEsPrefijo(k)
+           && pzEscribeSuelta(k, ajustes[k])) cambiadas.push(k);
       });
     } finally {
       window.__oiBajando = false;
@@ -867,11 +902,12 @@ function pzArranca(){
   // subirlo) pero no tiene las tareas (hay que bajarlas). Primero se
   // sube, que es lo que nunca se puede perder, y después se baja.
   pzEstadoAlli(e).then(function(al){
-    var faltanAlli = PZ_SUELTAS.filter(function(k){
+    var sueltas = pzSueltasAhora();
+    var faltanAlli = sueltas.filter(function(k){
       return f.tenia[k] && al.claves.indexOf(k) < 0;
     });
-    var faltanAqui = PZ_SUELTAS.filter(function(k){
-      return !f.tenia[k] && al.claves.indexOf(k) >= 0;
+    var faltanAqui = al.claves.filter(function(k){
+      return (sueltas.indexOf(k)>=0 || pzEsPrefijo(k)) && !f.tenia[k];
     });
     var listasAdelantadas = f.cuenta > al.cuenta;
     var subir = f.pend || f.lapidas || listasAdelantadas || faltanAlli.length;
@@ -912,7 +948,7 @@ pzFoto();
   var guardar = Storage.prototype.setItem;
   var leer = Storage.prototype.getItem;
   Storage.prototype.setItem = function(k,v){
-    var vigilada = CLAVES[k] || PZ_CLAVES[k];
+    var vigilada = CLAVES[k] || PZ_CLAVES[k] || pzEsPrefijo(k);
     // Volver a escribir LO MISMO no es un cambio. Importa de verdad: la
     // pizarra reescribe pz_tipos y pz_mdj cada vez que se pinta, así que
     // sin esta comprobación el dispositivo se marcaba "pendiente" solo por
