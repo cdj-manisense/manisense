@@ -96,12 +96,6 @@ input.val{background:transparent;border:0;width:100%;box-sizing:border-box;font-
   font-size:12px;color:var(--text);outline:none;letter-spacing:.5px;}
 input.val::placeholder{color:var(--text3);font-style:italic;letter-spacing:0;}
 input.val.mal{color:#e05252;}
-/* Enlace de imagen en la foto del jugador */
-.cab-foto{position:relative;}
-.foto-enlace{position:absolute;left:3px;bottom:3px;background:rgba(27,42,107,.85);color:var(--gold);
-  border:1px solid rgba(200,168,75,.5);border-radius:4px;font-size:10px;line-height:1;
-  padding:3px 5px;cursor:pointer;opacity:0;transition:opacity .15s;}
-.cab-foto:hover .foto-enlace{opacity:1;}
 /* Cuerpo tecnico */
 .ct-cab{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;}
 .ct-cab .mf label, .ct-rej .mf label, .ct-fila .mf label{display:block;font-size:9px;
@@ -816,9 +810,7 @@ function cajaFoto(){
   const d=datosDe(actual);
   return '<div class="cab-foto" onclick="pideFoto()" title="Foto del jugador">'
     +(d.foto?'<img src="'+d.foto+'" alt="Foto"><div class="quitar-foto no-print" onclick="quitaFoto(event)">×</div>'
-            :'<div class="cab-ph">Foto<br>jugador</div>')
-    +'<div class="foto-enlace no-print" onclick="fotoDeEnlace(event)" title="Pegar el enlace de una imagen">\u2693</div>'
-    +'</div>';
+            :'<div class="cab-ph">Foto<br>jugador</div>')+'</div>';
 }
 // Foto desde un enlace, sin tener que descargarla antes.
 function fotoDeEnlace(ev){
@@ -2039,7 +2031,12 @@ function quitaJornada(i){
 }
 
 // ── Foto del jugador ──
-function pideFoto(){ document.getElementById('file-foto').click(); }
+// Al pinchar donde va la foto: subirla del ordenador o pegar un enlace.
+function pideFoto(){
+  window.OIImagen.elige('Foto del jugador',
+    function(){ document.getElementById('file-foto').click(); },
+    function(){ fotoDeEnlace(null); });
+}
 function quitaFoto(ev){
   ev.stopPropagation();
   if(!confirm('¿Quitar la foto?')) return;
@@ -2311,8 +2308,12 @@ function ctQuita(ruta,i){ const a=ctArr(ruta); if(!a) return; a.splice(i,1); gua
 
 // ── Foto del miembro ──
 function ctPideFoto(id){
-  ctFotoId=id;
-  const i=document.getElementById('file-ct-foto'); if(i) i.click();
+  window.OIImagen.elige('Foto del miembro',
+    function(){
+      ctFotoId=id;
+      const i=document.getElementById('file-ct-foto'); if(i) i.click();
+    },
+    function(){ ctFotoDeEnlace(id); });
 }
 let ctFotoId=null;
 function ctFotoElegida(ev){
@@ -2528,8 +2529,6 @@ function hojaMiembro(m,i){
     +'<div class="ct-foto" onclick="ctPideFoto(\''+m.id+'\')" title="Cambiar la foto">'
       +(m.foto?'<img src="'+esc(m.foto)+'" alt="">':'<span class="ini">'+esc(ctIni(m.nombre))+'</span>')
       +'<span class="cam no-print">'+(m.foto?'CAMBIAR':'FOTO')+'</span></div>'
-    +'<div class="no-print" style="align-self:center;">'
-      +'<button class="btn btn-ghost" onclick="ctFotoDeEnlace(\''+m.id+'\')" title="Pegar el enlace de una imagen">\u2693 Enlace</button></div>'
     +'<div style="flex:1;min-width:200px;">'
       +'<div class="mf"><label>Nombre</label>'+ctTexto('miembros.'+i+'.nombre','Nombre y apellidos','font-size:17px;font-weight:600;')+'</div>'
       +'<div class="mf" style="margin-top:6px;"><label>Cargo</label>'
