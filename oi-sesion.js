@@ -1197,6 +1197,130 @@ function imgRepasa(){
 window.OIImagen = { deEnlace: imgDeEnlace, elige: eligeImagen,
                     comprime: imgComprime, repasa: imgRepasa };
 
+// ════ ARRASTRAR ARCHIVOS ════
+// Lo que se podia hacer con el boton de buscar archivo se puede hacer ahora
+// soltandolo encima de la pantalla. No hay que tocar cada pantalla: se busca
+// la casilla de archivo que admite ese tipo (por su 'accept') y se le mete el
+// archivo tal cual, asi que lo recoge el mismo codigo de siempre.
+var OI_NOMBRES = {
+  'file-tareas':'Tareas (de la librer\u00eda o de PowerPoint)',
+  'file-acta':'Acta de la RFEF',
+  'file-foto':'Foto del jugador',
+  'file-ct-foto':'Foto del miembro del cuerpo t\u00e9cnico',
+  'crest-file-input':'Escudo del equipo',
+  'local-crest-input':'Escudo de nuestro equipo',
+  'rival-crest-input':'Escudo del rival',
+  'mpartido-rival-crest-input':'Escudo del rival'
+};
+function arcAcepta(inp, f){
+  var acc = String(inp.getAttribute('accept')||'').toLowerCase();
+  if(!acc) return true;
+  var nombre = String(f.name||'').toLowerCase();
+  var tipo   = String(f.type||'').toLowerCase();
+  return acc.split(',').map(function(s){ return s.trim(); }).filter(Boolean).some(function(a){
+    if(a.slice(-2)==='/*') return tipo.indexOf(a.slice(0,-1))===0;
+    if(a.charAt(0)==='.')  return nombre.slice(-a.length)===a;
+    return tipo===a;
+  });
+}
+function arcCasillas(f){
+  var l=[];
+  try{
+    Array.prototype.forEach.call(document.querySelectorAll('input[type=file]'), function(inp){
+      if(!inp.id || l.some(function(x){ return x.id===inp.id; })) return;  // ids repetidos: uno basta
+      if(arcAcepta(inp,f)) l.push(inp);
+    });
+  }catch(e){}
+  return l;
+}
+// Se le entrega a la casilla como si el usuario la hubiera usado.
+function arcEntrega(inp, archivos){
+  try{
+    var dt=new DataTransfer();
+    Array.prototype.forEach.call(archivos, function(f){ if(arcAcepta(inp,f)) dt.items.add(f); });
+    if(!dt.files.length) return false;
+    inp.files = dt.files;
+    inp.dispatchEvent(new Event('change', {bubbles:true}));
+    return true;
+  }catch(e){ return false; }
+}
+function arcVelo(ver, texto){
+  var v=document.getElementById('oi-arc-velo');
+  if(!ver){ if(v && v.parentNode) v.parentNode.removeChild(v); return; }
+  if(!v){
+    v=document.createElement('div'); v.id='oi-arc-velo';
+    v.style.cssText='position:fixed;inset:0;z-index:99998;pointer-events:none;'
+      +'background:rgba(13,21,48,.72);display:flex;align-items:center;justify-content:center;';
+    v.innerHTML='<div style="border:2px dashed #C8A84B;border-radius:14px;padding:26px 34px;'
+      +'font-family:\'Barlow Condensed\',sans-serif;font-size:20px;letter-spacing:.08em;'
+      +'text-transform:uppercase;color:#C8A84B;background:rgba(30,45,64,.92);text-align:center;">'
+      +'<div id="oi-arc-tx"></div></div>';
+    document.body.appendChild(v);
+  }
+  var t=document.getElementById('oi-arc-tx'); if(t) t.textContent = texto||'Suelta el archivo aqu\u00ed';
+}
+function arcReparte(archivos){
+  var f = archivos[0];
+  var casillas = arcCasillas(f);
+  if(!casillas.length){
+    aviso('Aqu\u00ed no se puede soltar «'+(f.name||'')+'»', 'mal');
+    return;
+  }
+  if(casillas.length===1){ arcEntrega(casillas[0], archivos); return; }
+  // Varias casillas lo admiten (por ejemplo dos sitios donde va una foto):
+  // se pregunta, que es mejor que acertar por casualidad.
+  var opciones = casillas.map(function(inp){
+    return {id:inp.id, texto: OI_NOMBRES[inp.id] || (inp.getAttribute('accept')||inp.id)};
+  });
+  var v=document.createElement('div');
+  v.style.cssText='position:fixed;inset:0;background:rgba(6,10,20,.78);z-index:99999;display:flex;'
+    +'align-items:center;justify-content:center;padding:16px;';
+  var bt='display:block;width:100%;margin-bottom:8px;padding:11px;border-radius:7px;font-size:12px;'
+    +'font-weight:700;cursor:pointer;font-family:inherit;background:transparent;color:#C8A84B;'
+    +'border:1px solid rgba(200,168,75,.45);';
+  v.innerHTML='<div style="background:#1e2d40;border:1px solid rgba(200,168,75,.3);border-radius:10px;'
+      +'width:min(380px,94vw);padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.6);">'
+    +'<div style="font-family:\'Barlow Condensed\',sans-serif;font-size:17px;letter-spacing:.06em;'
+      +'text-transform:uppercase;color:#C8A84B;margin-bottom:4px;">¿Dónde va?</div>'
+    +'<div style="font-size:11px;color:#8a93a5;margin-bottom:12px;">'+esc(f.name||'')+'</div>'
+    + opciones.map(function(o,i){ return '<button data-i="'+i+'" style="'+bt+'">'+esc(o.texto)+'</button>'; }).join('')
+    +'<button data-i="-1" style="'+bt+'border:none;color:#8a93a5;margin-bottom:0;">Cancelar</button>'
+    +'</div>';
+  document.body.appendChild(v);
+  var cierra=function(){ if(v.parentNode) v.parentNode.removeChild(v); };
+  v.addEventListener('click', function(ev){
+    if(ev.target===v){ cierra(); return; }
+    var b=ev.target.closest('[data-i]'); if(!b) return;
+    var i=parseInt(b.getAttribute('data-i'),10);
+    cierra();
+    if(i>=0) arcEntrega(document.getElementById(opciones[i].id), archivos);
+  });
+}
+(function arrastrar(){
+  var dentro=0;
+  function esArchivo(e){
+    var t=e.dataTransfer && e.dataTransfer.types;
+    if(!t) return false;
+    return Array.prototype.indexOf.call(t,'Files')>=0;
+  }
+  window.addEventListener('dragenter', function(e){
+    if(!esArchivo(e)) return;
+    e.preventDefault(); dentro++;
+    arcVelo(true, 'Suelta el archivo aqu\u00ed');
+  });
+  window.addEventListener('dragover', function(e){ if(esArchivo(e)) e.preventDefault(); });
+  window.addEventListener('dragleave', function(e){
+    if(!esArchivo(e)) return;
+    dentro--; if(dentro<=0){ dentro=0; arcVelo(false); }
+  });
+  window.addEventListener('drop', function(e){
+    if(!esArchivo(e)) return;
+    e.preventDefault(); dentro=0; arcVelo(false);
+    var fs = e.dataTransfer.files;
+    if(fs && fs.length) arcReparte(fs);
+  });
+})();
+
 window.OISesion = {
   datos: function(){ return {ses:ses, espacio:esp}; },
   traeJugadores: traeJugadores,
