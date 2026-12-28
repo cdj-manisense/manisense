@@ -2371,8 +2371,10 @@ function ctFotoElegida(ev){
   const file=ev.target.files&&ev.target.files[0]; ev.target.value='';
   if(!file) return;
   if(!file.type.startsWith('image/')){ avisa('Eso no es una imagen'); return; }
-  const m=ct.miembros.find(function(x){ return x.id===ctFotoId; });
-  if(!m){ return; }
+  // Si se ha soltado el archivo encima, sin pasar por el circulo de la foto,
+  // vale la ficha que este abierta.
+  const m=ct.miembros.find(function(x){ return x.id===(ctFotoId||ctActual); });
+  if(!m){ avisa('Abre antes la ficha de la persona'); return; }
   const r=new FileReader();
   r.onload=function(e){
     const img=new Image();
