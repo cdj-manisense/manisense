@@ -3087,6 +3087,190 @@ function pidePrincipio(s,v,k,sim){
   document.getElementById('princ-nuevo').onclick=function(){ cierra(); ponPrincipio(s,v,k); };
   document.getElementById('princ-nada').onclick=cierra;
 }
+
+// ── Revisar el modelo de juego ────────────────────────────────────
+// Los modelos que vienen de atras arrastran dos problemas: principios
+// guardados en una fase que no les toca (por eso salian en el desplegable de
+// otra fase) y el mismo principio escrito de varias maneras. Las TAREAS son la
+// fuente fiable: cada una dice en que fase se usa cada aspecto. Con eso se
+// recoloca y se une lo repetido, enseniando siempre antes lo que va a cambiar.
+const MDJ_FASES=['OF-ORG','OF-TR','DEF-ORG','DEF-TR','ABP-OF','ABP-DEF'];
+function mdjEtiqueta(f){
+  return ({'OF-ORG':'Organizaci\u00f3n Ofensiva','OF-TR':'Transici\u00f3n Ofensiva',
+    'DEF-ORG':'Organizaci\u00f3n Defensiva','DEF-TR':'Transici\u00f3n Defensiva',
+    'ABP-OF':'ABP Ofensiva','ABP-DEF':'ABP Defensiva'})[f]||f;
+}
+function mdjTildes(s){ return (String(s).normalize('NFD').match(/[\u0300-\u036f]/g)||[]).length; }
+function mdjGrita(s){ const t=String(s); return (t===t.toUpperCase() && /[A-Z]/.test(t.normalize('NFD').replace(/[\u0300-\u036f]/g,'')))?1:0; }
+// Cual de las dos esta mejor escrita: sin gritar, con sus tildes y entera.
+function mdjMejorEscrito(a,b){
+  if(mdjGrita(a)!==mdjGrita(b)) return mdjGrita(a)<mdjGrita(b);
+  if(mdjTildes(a)!==mdjTildes(b)) return mdjTildes(a)>mdjTildes(b);
+  return String(a).length>String(b).length;
+}
+function mdjRevision(){
+  // 1. Cada texto, de donde sale y en que fase se usa de verdad.
+  const reg={};
+  function pon(texto,fase,enTarea){
+    const k=mdjClave(texto); if(!k) return;
+    const r=reg[k]||(reg[k]={textos:{},usos:{},modelo:{}});
+    if(r.textos[texto]==null) r.textos[texto]=0;
+    if(enTarea){ r.textos[texto]++; if(fase) r.usos[fase]=(r.usos[fase]||0)+1; }
+    else if(fase) r.modelo[fase]=1;
+  }
+  (tasks||[]).forEach(function(t){
+    const fp=faseBase(t.fasePrincipal), fs=faseBase(t.faseSecundaria);
+    (Array.isArray(t.iP)?t.iP:[]).forEach(function(x){ pon(x,fp,true); });
+    (Array.isArray(t.iS)?t.iS:[]).forEach(function(x){ pon(x,fs,true); });
+  });
+  Object.keys(mdj||{}).forEach(function(f){
+    (mdj[f]||[]).forEach(function(x){ pon(x,faseBase(f),false); });
+  });
+  // 2. Juntar los que se parecen aunque no coincidan palabra por palabra.
+  const claves=Object.keys(reg), grupo={};
+  const mejor=function(k){
+    return Object.keys(reg[k].textos).sort(function(a,b){
+      return (reg[k].textos[b]-reg[k].textos[a]) || (b.length-a.length);
+    })[0]||'';
+  };
+  claves.forEach(function(k,i){ grupo[k]=i; });
+  for(let i=0;i<claves.length;i++){ for(let j=i+1;j<claves.length;j++){
+    if(grupo[claves[i]]===grupo[claves[j]]) continue;
+    if(mdjParecido(mejor(claves[i]),mejor(claves[j]))>=0.78){
+      const de=grupo[claves[j]], a=grupo[claves[i]];
+      claves.forEach(function(x){ if(grupo[x]===de) grupo[x]=a; });
+    }
+  } }
+  // 3. Un solo nombre y unas fases por grupo.
+  const grupos={};
+  claves.forEach(function(k){
+    const g=grupos[grupo[k]]||(grupos[grupo[k]]={textos:{},usos:{},modelo:{}}), r=reg[k];
+    Object.keys(r.textos).forEach(function(t){ g.textos[t]=(g.textos[t]||0)+r.textos[t]; });
+    Object.keys(r.usos).forEach(function(f){ g.usos[f]=(g.usos[f]||0)+r.usos[f]; });
+    Object.keys(r.modelo).forEach(function(f){ g.modelo[f]=1; });
+  });
+  const nuevo={}, renombra={}, filas=[];
+  MDJ_FASES.forEach(function(f){ nuevo[f]=[]; });
+  const cesta=function(f){ return nuevo[f]||(nuevo[f]=[]); };
+  Object.keys(grupos).forEach(function(id){
+    const g=grupos[id];
+    // Entre variantes que solo cambian en tildes o mayusculas vale la mejor
+    // escrita, aunque se haya usado menos veces.
+    const fam={};
+    Object.keys(g.textos).forEach(function(t){
+      const e=mdjNorm(t), f=fam[e]||(fam[e]={n:0,txt:t});
+      f.n+=g.textos[t];
+      if(mdjMejorEscrito(t,f.txt)) f.txt=t;
+    });
+    const fams=Object.keys(fam).map(function(e){ return fam[e]; });
+    const conUso=fams.filter(function(f){ return f.n>0; });
+    const elegida=(conUso.length?conUso:fams).sort(function(a,b){
+      return (b.n-a.n) || (b.txt.length-a.txt.length) || a.txt.localeCompare(b.txt,'es');
+    })[0];
+    if(!elegida) return;
+    const canon=elegida.txt;
+    const antes=Object.keys(g.modelo);
+    let ahora=Object.keys(g.usos);
+    if(!ahora.length) ahora=antes.slice();   // sin tareas que lo usen: se queda donde esta
+    ahora.forEach(function(f){ const c=cesta(f); if(c.indexOf(canon)<0) c.push(canon); });
+    Object.keys(g.textos).forEach(function(t){ if(t!==canon) renombra[t]=canon; });
+    filas.push({canon:canon, otros:Object.keys(g.textos).filter(function(t){ return t!==canon; }),
+      antes:antes, ahora:ahora, sinUso:!Object.keys(g.usos).length});
+  });
+  Object.keys(nuevo).forEach(function(f){
+    nuevo[f].sort(function(a,b){ return a.localeCompare(b,'es'); });
+  });
+  const clav=function(a){ return a.slice().sort().join('|'); };
+  return {nuevo:nuevo, renombra:renombra, filas:filas,
+    movidos:filas.filter(function(x){ return clav(x.antes)!==clav(x.ahora); }),
+    unidos:filas.filter(function(x){ return x.otros.length; })};
+}
+
+function aplicaRevision(r){
+  mdj=r.nuevo;
+  localStorage.setItem('pz_mdj',JSON.stringify(mdj));
+  let tocadas=0;
+  (tasks||[]).forEach(function(t){
+    let cambia=false;
+    ['iP','iS'].forEach(function(c){
+      const o=Array.isArray(t[c])?t[c]:[], nu=[];
+      o.forEach(function(x){
+        const v=r.renombra[x]||x;
+        if(v!==x) cambia=true;
+        if(nu.indexOf(v)<0) nu.push(v);
+      });
+      if(nu.length!==o.length) cambia=true;
+      t[c]=nu;
+    });
+    if(cambia){ t.upd=Date.now(); tocadas++; }
+  });
+  if(tocadas) localStorage.setItem('pz_tasks_v3',JSON.stringify(tasks));
+  // Tambien en la tarea que este abierta en el editor.
+  [['p',iP],['s',iS]].forEach(function(par){
+    const a=par[1], nu=[];
+    a.forEach(function(x){ const v=r.renombra[x]||x; if(nu.indexOf(v)<0) nu.push(v); });
+    a.length=0; nu.forEach(function(v){ a.push(v); });
+    renderII(par[0]);
+  });
+  renderMDJ();
+  if(typeof renderLib==='function') renderLib();
+  const fp=document.getElementById('fase-p'), fs=document.getElementById('fase-s');
+  if(fp) showMDJSuggestions('p',fp.value);
+  if(fs) showMDJSuggestions('s',fs.value);
+  notify('\u2713 Modelo revisado'+(tocadas?(' \u00b7 '+tocadas+' tareas actualizadas'):''));
+}
+
+// Ventana que ensenia lo que va a cambiar antes de tocar nada.
+function abreRevision(){
+  const r=mdjRevision();
+  if(!r.movidos.length && !r.unidos.length){
+    notify('El modelo ya est\u00e1 ordenado y sin repetidos');
+    return;
+  }
+  const flecha=function(x){
+    const de=x.antes.length?x.antes.map(mdjEtiqueta).join(', '):'no estaba en el modelo';
+    const a=x.ahora.length?x.ahora.map(mdjEtiqueta).join(', '):'sin fase';
+    return de+' \u2192 '+a;
+  };
+  const vl=document.createElement('div');
+  vl.id='rev-velo';
+  vl.style.cssText='position:fixed;inset:0;background:rgba(6,10,20,.78);z-index:9100;display:flex;'+
+    'align-items:center;justify-content:center;padding:16px;';
+  vl.innerHTML=
+    '<div style="background:var(--surface,#1e2d40);border:1px solid var(--border,rgba(200,168,75,.3));'+
+      'border-radius:10px;width:min(560px,96vw);max-height:88vh;display:flex;flex-direction:column;'+
+      'box-shadow:0 18px 50px rgba(0,0,0,.6);">'+
+      '<div style="padding:11px 14px;border-bottom:1px solid var(--border,rgba(200,168,75,.3));'+
+        'font-family:\'Barlow Condensed\',sans-serif;font-size:16px;letter-spacing:.06em;'+
+        'text-transform:uppercase;color:var(--gold,#C8A84B);">Revisi\u00f3n del modelo de juego</div>'+
+      '<div style="padding:12px 14px;overflow:auto;font-size:11.5px;color:var(--text,#c8c0b0);line-height:1.5;">'+
+        '<div style="margin-bottom:10px;color:var(--text3);">La fase de cada principio se toma de las tareas donde se usa. Esto es lo que cambiar\u00eda:</div>'+
+        (r.unidos.length?('<div style="font-weight:800;color:var(--gold);margin:4px 0 6px;">Repetidos que se unen ('+r.unidos.length+')</div>'+
+          r.unidos.map(function(x){
+            return '<div style="padding:5px 0;border-top:1px solid rgba(200,168,75,.14);">'+
+              '<b>'+_esc(x.canon)+'</b><div style="font-size:10.5px;color:var(--text3);">absorbe: '+
+              x.otros.map(function(t){ return _esc(t); }).join(' \u00b7 ')+'</div></div>';
+          }).join('')):'')+
+        (r.movidos.length?('<div style="font-weight:800;color:var(--gold);margin:12px 0 6px;">Cambian de fase ('+r.movidos.length+')</div>'+
+          r.movidos.map(function(x){
+            return '<div style="padding:5px 0;border-top:1px solid rgba(200,168,75,.14);">'+
+              '<b>'+_esc(x.canon)+'</b><div style="font-size:10.5px;color:var(--text3);">'+_esc(flecha(x))+'</div></div>';
+          }).join('')):'')+
+        '<div style="margin-top:12px;font-size:10.5px;color:var(--text3);">Los principios que no usa ninguna tarea se quedan en la fase que tienen ahora. En las tareas se cambia solo el nombre, nada m\u00e1s.</div>'+
+      '</div>'+
+      '<div style="padding:12px 14px;border-top:1px solid var(--border,rgba(200,168,75,.3));display:flex;gap:8px;">'+
+        '<button id="rev-si" style="flex:1;padding:10px;background:#C8A84B;color:#0d1530;border:none;'+
+          'border-radius:7px;font-size:12px;font-weight:800;cursor:pointer;">Aplicar</button>'+
+        '<button id="rev-no" style="padding:10px 14px;background:transparent;color:var(--text3);'+
+          'border:1px solid rgba(200,168,75,.3);border-radius:7px;font-size:12px;cursor:pointer;">Cancelar</button>'+
+      '</div>'+
+    '</div>';
+  document.body.appendChild(vl);
+  const cierra=function(){ const x=document.getElementById('rev-velo'); if(x) x.remove(); };
+  vl.addEventListener('click',function(e){ if(e.target===vl) cierra(); });
+  document.getElementById('rev-no').onclick=cierra;
+  document.getElementById('rev-si').onclick=function(){ cierra(); aplicaRevision(r); };
+}
 const FL={'OF-ORG-SB':'Salida de Balón','OF-ORG-PR':'Progresión','OF-ORG-FI':'Finalización','OF-TR-CA':'Contrataque','OF-TR-IO':'Iniciar Org. Ofensiva','DEF-ORG-SB':'Def. Salida de Balón','DEF-ORG-PR':'Def. Progresión','DEF-ORG-FI':'Def. Finalización','DEF-TR-PR':'Presionar','DEF-TR-PP':'Presionar y Replegar','DEF-TR-RE':'Replegar','ABP-OF':'ABP Ofensiva','ABP-DEF':'ABP Defensiva'};
 function renderMDJ(){
   const c=document.getElementById('mjc');
@@ -3135,7 +3319,10 @@ function renderMDJ(){
   // Title
   const title=document.createElement('div');
   title.style.cssText='font-size:16px;font-weight:800;color:var(--gold);margin-bottom:18px;padding-bottom:10px;border-bottom:2px solid rgba(200,168,75,0.3);display:flex;align-items:center;gap:10px;';
-  title.innerHTML='◈ MODELO DE JUEGO <span style="font-size:11px;font-weight:400;color:var(--text3);">Principios registrados por fase</span>';
+  title.innerHTML='◈ MODELO DE JUEGO <span style="font-size:11px;font-weight:400;color:var(--text3);">Principios registrados por fase</span>'
+    +'<button onclick="abreRevision()" title="Ordena los principios por fase seg\u00fan las tareas y une los repetidos" '
+    +'style="margin-left:auto;background:transparent;color:var(--gold);border:1px solid rgba(200,168,75,.45);'
+    +'border-radius:6px;padding:4px 9px;font-size:10px;font-weight:700;cursor:pointer;white-space:nowrap;">\u27f3 Revisar</button>';
   c.appendChild(title);
 
   // Two-column grid
