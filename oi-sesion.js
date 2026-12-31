@@ -593,14 +593,22 @@ var PZ_LISTAS = {
 var PZ_SUELTAS = ['pz_mdj','pz_tipos','pz_players','pz_plantilla_nombre','oi_ooii','oi_fichas',
                   'oi_partidos','oi_team_crest','oi_ct',
                   // Planificacion semanal: se quedaba solo en el navegador.
-                  'oi_weekly_v2','oi_week_types_v1','oi_plan_tipos','pz_colores'];
+                  'oi_weekly_v2','oi_week_types_v1','oi_plan_tipos','pz_colores',
+                  // Esta app no tiene pantalla de Analisis, que es quien sube
+                  // el calendario y los rivales en la de Ivan. Aqui se queda-
+                  // ban solo en el navegador, asi que van por este motor.
+                  'oi_cal_v2','oi_rivals_v1',
+                  // El tono del campo es una preferencia, pero se perdia al
+                  // cambiar de ordenador.
+                  'pz_tono_campo'];
 // La planificacion guarda ademas una clave por semana (el nombre y las franjas
 // horarias), asi que no se pueden nombrar una a una: van por el principio.
 var PZ_PREFIJOS = ['oi_wkname_','oi_franjas_'];
 var PZ_CLAVES  = {'pz_tasks_v3':1,'pz_sessions':1,'pz_mdj':1,'pz_tipos':1,
                   'pz_players':1,'pz_plantilla_nombre':1,'oi_ooii':1,'oi_fichas':1,
                   'oi_partidos':1,'oi_team_crest':1,'oi_ct':1,
-                  'oi_weekly_v2':1,'oi_week_types_v1':1,'oi_plan_tipos':1,'pz_colores':1};
+                  'oi_weekly_v2':1,'oi_week_types_v1':1,'oi_plan_tipos':1,'pz_colores':1,
+                  'oi_cal_v2':1,'oi_rivals_v1':1,'pz_tono_campo':1};
 
 function pzEsPrefijo(k){
   for(var i=0;i<PZ_PREFIJOS.length;i++){ if(String(k||'').indexOf(PZ_PREFIJOS[i])===0) return true; }
@@ -663,7 +671,7 @@ function pzLapidas(){
 // la plantilla, el nombre de cada semana). Si se intenta leerlas como JSON
 // revienta y se quedan sin subir: por eso viajan envueltas en {v:'...'}.
 // (El nombre de la plantilla llevaba sin subirse por esto.)
-var PZ_TEXTO = {'oi_team_crest':1, 'pz_plantilla_nombre':1};
+var PZ_TEXTO = {'oi_team_crest':1, 'pz_plantilla_nombre':1, 'pz_tono_campo':1};
 function pzEsTexto(k){ return !!PZ_TEXTO[k] || String(k||'').indexOf('oi_wkname_')===0; }
 
 function pzLeeSuelta(k){
@@ -943,8 +951,9 @@ pzFoto();
 // en localStorage. Para las claves de Análisis se deja la marca y él se
 // encarga; para las de pizarra y sesión, este fichero las sube él mismo.
 (function vigila(){
-  var CLAVES = {'oi_informes_v3':1,'oi_jug_informes_v1':1,'oi_jugadores_v1':1,
-                'oi_rivals_v1':1,'oi_cal_v2':1,'oi_campogramas_v1':1};
+  // En esta app no hay pantalla de Analisis, asi que nadie atiende este
+  // aviso: el calendario y los rivales los lleva PZ_CLAVES.
+  var CLAVES = {};
   var guardar = Storage.prototype.setItem;
   var leer = Storage.prototype.getItem;
   Storage.prototype.setItem = function(k,v){
