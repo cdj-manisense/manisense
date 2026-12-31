@@ -4593,6 +4593,20 @@ function meteTareas(nuevas){
 }
 
 function getFT(f){if(!f)return'';if(f.startsWith('OF-ORG'))return`<span class="tag tag-of">Org.Of</span>`;if(f.startsWith('OF-TR'))return`<span class="tag tag-to">Trans.Of</span>`;if(f.startsWith('DEF-ORG'))return`<span class="tag tag-def">Org.Def</span>`;if(f.startsWith('DEF-TR'))return`<span class="tag tag-td">Trans.Def</span>`;if(f.startsWith('ABP'))return`<span class="tag tag-abp">ABP</span>`;return'';}
+// Las tareas se pintan por FECHA DE CREACION, las ultimas abajo. Antes se
+// pintaban en el orden de la lista guardada: mientras solo se creaban iba
+// bien (cada nueva se anade al final), pero al bajar los datos de la nube la
+// lista se reescribe con el orden en que los devuelve la base, que es
+// arbitrario, y la libreria aparecia revuelta en el ordenador nuevo.
+function fechaTarea(t){
+  var n = Number(t && t.cre);
+  if(!(n > 1e12)) n = parseInt(String((t&&t.id)||''), 10);  // el id tambien es la hora
+  // Solo vale si de verdad parece una fecha (milisegundos de este siglo).
+  return (n > 1e12) ? n : Infinity;   // sin fecha, al final de la lista
+}
+function ordenaTareas(a){
+  return a.slice().sort(function(x,y){ return fechaTarea(x)-fechaTarea(y); });
+}
 function renderLib(){
   const g=document.getElementById('lib-grid');
   const sr=(document.getElementById('lib-search')?.value||'').toLowerCase();
@@ -4607,12 +4621,12 @@ function renderLib(){
     tipoSel.innerHTML='<option value="">Todos los tipos</option>'+allTipos.map(tp=>`<option value="${tp}"${tp===curVal?' selected':''}>${tp}</option>`).join('');
   }
 
-  const filt=tasks.filter(t=>{
+  const filt=ordenaTareas(tasks.filter(t=>{
     const ms=!sr||t.name.toLowerCase().includes(sr);
     const mf=!ff||(t.fasePrincipal||'')===ff;
     const mt=!ft2||(t.tipos||[]).includes(ft2);
     return ms&&mf&&mt;
-  });
+  }));
 
   // Toda tarea tiene que tener identificador propio. Si alguna se
   // quedo sin el (una importada a mano, una copia antigua), al marcar
