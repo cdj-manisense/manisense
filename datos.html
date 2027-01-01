@@ -1641,6 +1641,10 @@ function confirmaLado(lado){
   if(actual){ tab='partidos'; pintaFicha(); }
   abreActas();
 }
+function avisaArrastra(){
+  avisa('Este botón no se pulsa aquí: arrástralo a la barra de marcadores del navegador');
+  return false;
+}
 function borraActa(id){
   const p=partidos[id]; if(!p) return;
   if(!confirm('¿Quitar el acta de la jornada '+(p.jornada||'?')+' ('+p.local.nombre+' - '+p.visitante.nombre+')?')) return;
@@ -1671,10 +1675,23 @@ function ventanaElige(p){
 }
 function abreActas(){
   const ids=Object.keys(partidos).sort((a,b)=>ordenActa(partidos[b])-ordenActa(partidos[a]));
+  const MARCADOR = "javascript:(function(){var s=document.createElement('script');"
+    +"s.src='https://manisense-tau.vercel.app/acta-futgal.js?v='+Date.now();"
+    +"document.body.appendChild(s);})()";
   let c='<button class="btn" onclick="pideActa()">Elegir acta en PDF…</button>'
     +'<div style="font-size:11px;color:var(--text3);line-height:1.6;margin:8px 0 14px;">'
     +'El acta oficial se descarga de <b>marcadores.rfef.es</b> (en la ficha del partido, "Acta"). '
-    +'De ella salen la alineación, los cambios, los goles, las tarjetas y los minutos de cada jugador.</div>';
+    +'De ella salen la alineación, los cambios, los goles, las tarjetas y los minutos de cada jugador.</div>'
+    +'<div style="border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin:0 0 14px;">'
+    +'<div style="font-family:\'Barlow Condensed\',sans-serif;font-size:13px;letter-spacing:.08em;'
+    +'text-transform:uppercase;color:var(--gold);margin-bottom:6px;">Actas de la federación, de un clic</div>'
+    +'<div style="font-size:11px;color:var(--text3);line-height:1.6;margin-bottom:8px;">'
+    +'Arrastra este botón a la barra de marcadores del navegador. Después, estando en la ficha de '
+    +'un partido en <b>ffcv.es</b> (o en futgal.es), lo pulsas y el acta entra aquí sola.</div>'
+    +'<a href="'+esc(MARCADOR)+'" onclick="return avisaArrastra()" '
+    +'style="display:inline-block;background:var(--gold);color:#0d1530;font-weight:700;'
+    +'font-size:12px;padding:7px 14px;border-radius:6px;text-decoration:none;cursor:grab;">'
+    +'⬇ Acta al Manisense</a></div>';
   if(!ids.length) c+='<div style="font-size:12px;color:var(--text3);">Todavía no hay actas cargadas.</div>';
   else c+=ids.map(function(id){ const p=partidos[id]; const eq=p[p.nuestro]||{};
       return '<div class="acta-f"><b>J'+esc(p.jornada||'—')+'</b>'
@@ -2800,8 +2817,27 @@ window.addEventListener('oi-datos', function(ev){
   }catch(e){}
 });
 
+/* ══════════════════════════════════════════════════════════════
+   ACTAS DE LA FEDERACIÓN
+   El marcador del navegador lee la ficha del partido en la web de la
+   federacion (ffcv.es, futgal.es…) y abre esta pantalla con el acta en
+   la propia direccion. Aqui no hay pantalla de Analisis, asi que el
+   acta va derecha a Datos: solo se confirma cual de los dos equipos es
+   el nuestro, igual que con las actas en PDF.
+   ══════════════════════════════════════════════════════════════ */
+function miraActaFutgal(){
+  if(!window.OIActa) return;
+  var p = OIActa.deLaDireccion();
+  if(!p) return;
+  OIActa.olvida();
+  actaPend = p;
+  p.nuestro = ladoProbable(p);
+  ventanaElige(p);
+}
+
 // ── Arranque ──
 cargaPlantilla(); cargaOoii(); cargaFichas(); cargaPartidos(); pintaLista(''); pintaEscudo();
+miraActaFutgal();
 </script>
 <script>
 /* ══════════════════════════════════════════════════════════════
