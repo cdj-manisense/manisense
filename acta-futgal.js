@@ -236,16 +236,28 @@
 
     // De que equipo es cada gol. La FFCV ya lo dice (el lado de la
     // cronologia); en el PNFG hay que buscar al goleador en las dos listas.
+    //
+    // OJO con esto, que ya dio un disgusto: un 4-0 salio 3-1 porque el
+    // goleador se buscaba por apellido suelto y "RODRIGUEZ ARIAS, MANUEL"
+    // encajaba tambien con un rival. Asi que primero se busca el nombre
+    // ENTERO, y solo si no aparece en ninguno de los dos se prueba por
+    // apellido; y si encaja en los dos equipos, no se asigna: mas vale
+    // avisar que apuntar el gol al equipo equivocado.
+    function equipoDelGol(nombre){
+      var exacto = lados.filter(function(l){
+        return P[l].titulares.concat(P[l].suplentes).some(function(j){
+          return sinT(j.nombre) === sinT(nombre); });
+      });
+      if(exacto.length === 1) return exacto[0];
+      if(exacto.length > 1)   return '';
+      var flojo = lados.filter(function(l){
+        return P[l].titulares.concat(P[l].suplentes).some(function(j){
+          return mismoJugador(j.nombre, nombre); });
+      });
+      return flojo.length === 1 ? flojo[0] : '';
+    }
     P.goles.forEach(function(g){
-      if(!g.equipo){
-        var de = '';
-        lados.forEach(function(l){
-          var eq = P[l];
-          var esta = eq.titulares.concat(eq.suplentes).some(function(j){ return mismoJugador(j.nombre, g.jugador); });
-          if(esta) de = l;
-        });
-        g.equipo = de;
-      }
+      if(!g.equipo) g.equipo = equipoDelGol(g.jugador);
       // la propia puerta suma para el contrario
       if(!g.para){
         g.para = (g.tipo==='propia')
@@ -255,9 +267,13 @@
     });
     var gl = P.goles.filter(function(g){ return g.para==='local'; }).length;
     var gv = P.goles.filter(function(g){ return g.para==='visitante'; }).length;
+    var sueltos = P.goles.filter(function(g){ return !g.para; }).length;
     // Sin goles el partido acabo 0-0: antes se quedaba en "null - null".
-    if(P.local.goles == null && P.goles.every(function(g){ return g.para; })){
+    if(P.local.goles == null){
       P.local.goles = gl; P.visitante.goles = gv;
+      // Si algun gol no se ha podido asignar, el resultado queda cojo y hay
+      // que decirlo, no colarlo como bueno.
+      if(sueltos) P.dudoso = sueltos;
     }
 
     lados.forEach(function(lado){
