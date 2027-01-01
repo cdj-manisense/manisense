@@ -287,13 +287,18 @@
       }
       eq.titulares.forEach(function(j){ mete(j,true); });
       eq.suplentes.forEach(function(j){ mete(j,false); });
+      // Mismo cuidado que con los goles: el nombre entero manda, y si por
+      // apellido encajan dos, mejor no apuntarselo a nadie. Asi tampoco se
+      // le cuelga al jugador la tarjeta que vio un tecnico del banquillo.
       function busca(dorsal, nombre){
         if(dorsal && fichas[dorsal]) return fichas[dorsal];
-        for(var k in fichas){ if(sinT(fichas[k].nombre)===sinT(nombre)) return fichas[k]; }
-        // la cronologia de la FFCV abrevia ("M. Cervera"), asi que se mira
-        // si comparten apellido
-        for(var k2 in fichas){ if(mismoJugador(fichas[k2].nombre, nombre)) return fichas[k2]; }
-        return null;
+        var claves = Object.keys(fichas);
+        var ex = claves.filter(function(k){ return sinT(fichas[k].nombre) === sinT(nombre); });
+        if(ex.length === 1) return fichas[ex[0]];
+        if(ex.length > 1)   return null;
+        // la cronologia de la FFCV abrevia ("M. Cervera"): se mira el apellido
+        var fl = claves.filter(function(k){ return mismoJugador(fichas[k].nombre, nombre); });
+        return fl.length === 1 ? fichas[fl[0]] : null;
       }
       eq.cambios.forEach(function(c){
         var e = busca(c.entra.dorsal, c.entra.nombre), s = busca(c.sale.dorsal, c.sale.nombre);
