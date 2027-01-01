@@ -292,6 +292,7 @@ function valor(id){ var e = document.getElementById(id); return e ? e.value.trim
 
 function accion(a, b){
   if(a === 'subir'){ subeAhora(b); return; }
+  if(a === 'viaje'){ preparaViaje(b); return; }
   if(a === 'cuenta'){ location.href = 'cuenta.html'; return; }
   if(a === 'recuperar-ir'){ modo = 'recuperar'; pintaEntrar(); return; }
   if(a === 'volver'){ modo = 'entrar'; pintaEntrar(); return; }
@@ -508,6 +509,87 @@ function cuandoUltima(){
   if(m<1440) return 'Hace '+Math.round(m/60)+' h';
   return d.toLocaleDateString('es-ES',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
 }
+// ── TRABAJAR SIN CONEXIÓN ────────────────────────────────────────
+// La copia local la registra ESTE archivo, que lo cargan todas las
+// pantallas. Antes NO la registraba nadie en esta app (el registro vivía
+// en app.js, que es de Captación y aquí no existe), así que la app nunca
+// había funcionado sin cobertura.
+function registraCopia(){
+  if(!('serviceWorker' in navigator)) return;
+  try{ navigator.serviceWorker.register('/sw.js').catch(function(){}); }catch(e){}
+}
+
+// Las fotos y escudos que viven en el almacén de la nube: sin ellas la app
+// abre sin conexión, pero las fichas y los informes se ven rotos. Se sacan
+// de lo que ya hay guardado aquí, que es donde están los enlaces.
+function fotosDeLaNube(){
+  var out = [], visto = {};
+  var re = /https:\/\/[a-z0-9.-]+\/storage\/v1\/[^"'\\\s)]+/gi;
+  try{
+    for(var i=0;i<localStorage.length;i++){
+      var k = localStorage.key(i);
+      if(!k || k.indexOf('oi_') !== 0 && k.indexOf('pz_') !== 0) continue;
+      var v = localStorage.getItem(k) || '';
+      if(v.indexOf('/storage/v1/') < 0) continue;
+      var m = v.match(re) || [];
+      for(var j=0;j<m.length;j++){
+        var u = m[j].replace(/[),.]+$/,'');
+        if(!visto[u]){ visto[u] = 1; out.push(u); }
+      }
+    }
+  }catch(e){}
+  return out.slice(0, 400);   // un tope, por no llenar el disco sin avisar
+}
+
+var PANTALLAS_VIAJE = ['/inicio.html','/pizarra.html','/sesion.html','/datos.html',
+                       '/planificacion.html','/cuenta.html',
+                       '/oi-sesion.js','/oi-movil.css','/despacho.jpg','/logo.png'];
+
+// Deja guardado todo lo necesario para abrir la app sin conexión, incluidas
+// las pantallas que nunca se hayan abierto en este dispositivo.
+function preparaViaje(b){
+  if(!('serviceWorker' in navigator)){
+    aviso('Este navegador no puede guardar la app para usarla sin conexión', 'mal');
+    return Promise.resolve(false);
+  }
+  if(b){ b.textContent = 'Guardando\u2026'; b.disabled = true; }
+  var fotos = fotosDeLaNube();
+  var urls = PANTALLAS_VIAJE.concat(fotos);
+  return navigator.serviceWorker.ready.then(function(reg){
+    // Se piden desde aquí: al pasar por la copia local, se guardan solas.
+    var hechas = 0;
+    function tanda(i){
+      if(i >= urls.length) return Promise.resolve();
+      var lote = urls.slice(i, i+6);
+      return Promise.all(lote.map(function(u){
+        return fetch(u, {cache:'reload'}).then(function(){ hechas++; }).catch(function(){});
+      })).then(function(){
+        if(b) b.textContent = 'Guardando\u2026 ' + hechas + '/' + urls.length;
+        return tanda(i+6);
+      });
+    }
+    return tanda(0).then(function(){
+      try{ localStorage.setItem('oi_viaje', new Date().toISOString()); }catch(e){}
+      if(b){ b.textContent = '\u2713 Listo para el viaje'; }
+      aviso('Guardado para trabajar sin conexión: ' + hechas + ' piezas, ' +
+            fotos.length + ' fotos');
+      var x = document.getElementById('oi-s-men'); if(x && x.parentNode) x.parentNode.removeChild(x);
+      return true;
+    });
+  }).catch(function(){
+    if(b){ b.textContent = '\u2b07 Preparar para el viaje'; b.disabled = false; }
+    aviso('No se ha podido guardar: int\u00e9ntalo con conexión', 'mal');
+    return false;
+  });
+}
+function cuandoViaje(){
+  var s = null;
+  try{ s = localStorage.getItem('oi_viaje'); }catch(e){}
+  if(!s) return 'nunca';
+  var d = new Date(s);
+  return isNaN(d) ? 'nunca' : d.toLocaleDateString('es-ES',{day:'2-digit',month:'short'});
+}
+
 // Subir ahora, aunque no se haya marcado nada: subir solo añade y actualiza.
 function subeAhora(b){
   if(b){ b.textContent='Subiendo\u2026'; b.disabled=true; }
@@ -533,7 +615,11 @@ function menu(chip){
         estadoNube()==='subiendo' ? 'Subiendo ahora\u2026' : 'Sin sesi\u00f3n'
       ) + '</b><br>\u00daltima subida: ' + esc(cuandoUltima()) + '</div>'
     + '<hr>'
+    + '<div class="d">Sin conexi\u00f3n<br><b>'
+        + (cuandoViaje()==='nunca' ? 'Sin preparar' : 'Preparado el ' + esc(cuandoViaje())) + '</b></div>'
+    + '<hr>'
     + '<button data-a="subir">\u2601 Subir ahora</button>'
+    + '<button data-a="viaje">\u2b07 Preparar para el viaje</button>'
     + '<button data-a="cuenta">Cuenta y equipo</button>'
     + '<button data-a="cambiar">Cambiar de espacio</button>'
     + '<button data-a="salir">Cerrar sesión</button>';
@@ -981,6 +1067,7 @@ pzFoto();
 
 // ── Arranque ──────────────────────────────────────────────────────────
 function arranca(){
+  registraCopia();
   guardaInvitacionDeURL();
   cargaSesion();
 
@@ -1341,6 +1428,7 @@ window.OISesion = {
   borrado: pzBorrado,
   sube: pzSubeSiHay,
   baja: pzBaja,
+  prepara: preparaViaje,
   pendiente: pzPend
 };
 
