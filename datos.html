@@ -210,6 +210,17 @@ table.t td .val{min-height:28px;}
 .tab:hover{color:var(--text);background:rgba(200,168,75,0.06);}
 .tab.sel{color:var(--gold);background:var(--surface);border-color:var(--border);
   box-shadow:inset 0 2px 0 var(--gold);}
+/* Las dos pestañas de la columna de la izquierda. Antes los tres botones
+   parecían lo mismo y "Plantilla" abría la ventana de editar en vez de
+   enseñar la plantilla, que es lo que uno espera al leerlo. */
+.pl-pest{display:flex;gap:4px;margin:0 10px 8px;border-bottom:1px solid var(--border);}
+.pl-p{flex:1;min-width:0;background:transparent;border:1px solid transparent;border-bottom:none;
+  color:var(--text2);font-family:'Barlow Condensed',sans-serif;font-size:11.5px;font-weight:700;
+  letter-spacing:.4px;text-transform:uppercase;padding:7px 4px;border-radius:5px 5px 0 0;
+  cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pl-p:hover{color:var(--text);background:rgba(200,168,75,0.06);}
+.pl-p.sel{color:var(--gold);background:var(--surface);border-color:var(--border);
+  box-shadow:inset 0 2px 0 var(--gold);}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;}
 .kpi{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);
   padding:10px 8px;text-align:center;}
@@ -392,10 +403,13 @@ table.t td .val{min-height:28px;}
 <div id="app">
   <div id="panel">
     <div class="panel-hdr"><span id="pl-nombre">Plantilla</span><span id="pl-cuantos" style="color:var(--text3);font-weight:400;">0</span></div>
-    <div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap;margin:0 10px 8px;">
-      <button class="btn btn-ghost" onclick="abrePlantilla()" style="flex:1;">✎ Plantilla</button>
+    <div class="no-print pl-pest" id="pl-pest">
+      <button class="pl-p sel" id="pl-p-jug" onclick="vePlantilla()">Plantilla</button>
+      <button class="pl-p" id="pl-p-ct" onclick="abreCT()">C. Técnico</button>
+    </div>
+    <div class="no-print" id="pl-acciones" style="display:flex;gap:6px;flex-wrap:wrap;margin:0 10px 8px;">
+      <button class="btn btn-ghost" onclick="abrePlantilla()" style="flex:1;">✎ Editar plantilla</button>
       <button class="btn btn-ghost" onclick="abreEquipo()" style="flex:1;">☰ Informe</button>
-      <button class="btn btn-ghost" onclick="abreCT()" style="flex:1;">👥 C. Técnico</button>
     </div>
     <input type="text" id="buscador" placeholder="Buscar jugador…" oninput="pintaLista(this.value)">
     <div id="lista"></div>
@@ -601,6 +615,33 @@ function pintaLista(filtro){
 // ── Abrir la ficha de un jugador ───────────────────────────────
 function veTab(t){ tab=t; pintaFicha(); }
 
+// Deja marcada la pestaña que toca y enseña debajo sólo lo que se puede
+// hacer en esa vista: editar la plantilla no pinta nada mientras se está
+// mirando el cuerpo técnico.
+function pintaPestanas(){
+  const j=document.getElementById('pl-p-jug'), c=document.getElementById('pl-p-ct'),
+        a=document.getElementById('pl-acciones');
+  if(!j||!c) return;
+  j.classList.toggle('sel', !vistaCT);
+  c.classList.toggle('sel', !!vistaCT);
+  if(a) a.style.display = vistaCT ? 'none' : 'flex';
+}
+// La pestaña Plantilla enseña los JUGADORES en la columna, que es lo que se
+// espera al pulsarla. Para cambiarla está "✎ Editar plantilla", debajo.
+function vePlantilla(){
+  vistaCT=false; vistaEquipo=false;
+  const bu=document.getElementById('buscador');
+  pintaLista(bu?bu.value:'');
+  if(actual){ pintaFicha(); }
+  else {
+    document.getElementById('hoja').style.display='none';
+    document.getElementById('vacio').style.display='';
+    const bi=document.getElementById('btn-imp'); if(bi) bi.style.display='none';
+  }
+  pintaPestanas();
+  if(window.movPanel) movPanel(false);
+}
+
 function abre(id){
   actual=id; vistaEquipo=false; vistaCT=false;
   const f=fichaDe(id);
@@ -612,6 +653,7 @@ function abre(id){
   document.getElementById('btn-imp').style.display='';
   pintaLista(document.getElementById('buscador').value);
   pintaFicha();
+  pintaPestanas();
 }
 
 // Campo que escribe en la FICHA del jugador (compartida)
@@ -1166,6 +1208,7 @@ function abreEquipo(){
   const bi=document.getElementById('btn-imp'); if(bi) bi.style.display='';
   pintaLista(document.getElementById('buscador').value);
   pintaEquipo();
+  pintaPestanas();
   if(window.movPanel) movPanel(false);
 }
 
@@ -2290,6 +2333,7 @@ function abreCT(){
   const bi=document.getElementById('btn-imp'); if(bi) bi.style.display='';
   pintaLista(document.getElementById('buscador').value);
   pintaCT();
+  pintaPestanas();
   if(window.movPanel) movPanel(false);
 }
 
