@@ -1671,7 +1671,12 @@ function ventanaElige(p){
     +'<button class="btn'+(p.nuestro==='local'?'':' btn-ghost')+'" onclick="confirmaLado(\'local\')">'+esc(p.local.nombre)+'</button>'
     +'<button class="btn'+(p.nuestro==='visitante'?'':' btn-ghost')+'" onclick="confirmaLado(\'visitante\')">'+esc(p.visitante.nombre)+'</button>'
     +'</div>'
-    +(p.nuestro?'<div style="font-size:11px;color:var(--text3);margin-top:8px;">Marcado el que encaja con tu plantilla. Si no es ése, pulsa el otro.</div>':''));
+    +(p.nuestro?'<div style="font-size:11px;color:var(--text3);margin-top:8px;">Marcado el que encaja con tu plantilla. Si no es ése, pulsa el otro.</div>':'')
+    // Si algún gol del acta no se ha podido asignar a un equipo, el
+    // resultado puede estar cojo: mejor decirlo que guardarlo a ciegas.
+    +(p.dudoso?'<div style="font-size:11px;color:#ff9500;margin-top:8px;line-height:1.5;">'
+      +'⚠ '+(p.dudoso===1?'Un gol no se ha podido asignar a ningún equipo':esc(p.dudoso)+' goles no se han podido asignar a ningún equipo')
+      +': revisa el resultado y corrígelo a mano si hace falta.</div>':''));
 }
 function abreActas(){
   const ids=Object.keys(partidos).sort((a,b)=>ordenActa(partidos[b])-ordenActa(partidos[a]));
