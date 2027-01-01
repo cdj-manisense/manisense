@@ -1417,6 +1417,43 @@ function arcReparte(archivos){
   });
 })();
 
+// ── ACTAS QUE LLEGAN DESDE LA FEDERACIÓN ─────────────────────────
+// El marcador del navegador lee la ficha del partido en la web de la
+// federacion y abre la app con el acta en la propia direccion
+// (#acta=...). Aqui se recoge, se guarda un momento en el navegador y se
+// limpia la direccion, que si no el acta volveria a entrar al recargar.
+var K_ACTA = 'oi_acta_pendiente';
+
+function actaDeLaDireccion(){
+  try{
+    var m = /[#&]acta=([^&]+)/.exec(location.hash || '');
+    if(!m) return null;
+    var p = JSON.parse(decodeURIComponent(m[1]));
+    try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
+    if(p && p.local && p.visitante && p.local.titulares){
+      guardaActaPendiente(p);
+      return p;
+    }
+  }catch(e){}
+  return null;
+}
+function guardaActaPendiente(p){
+  try{ localStorage.setItem(K_ACTA, JSON.stringify(p)); }catch(e){}
+}
+function actaPendiente(){
+  try{ var s = localStorage.getItem(K_ACTA); return s ? JSON.parse(s) : null; }catch(e){ return null; }
+}
+function olvidaActaPendiente(){
+  try{ localStorage.removeItem(K_ACTA); }catch(e){}
+}
+
+window.OIActa = {
+  deLaDireccion: actaDeLaDireccion,
+  pendiente: actaPendiente,
+  guarda: guardaActaPendiente,
+  olvida: olvidaActaPendiente
+};
+
 window.OISesion = {
   datos: function(){ return {ses:ses, espacio:esp}; },
   traeJugadores: traeJugadores,
