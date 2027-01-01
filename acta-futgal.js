@@ -315,9 +315,16 @@
         if(e && e.entra==null) e.entra = c.minuto;
         if(s && s.sale==null)  s.sale  = c.minuto;
       });
+      // El acta mete en Tarjetas tambien las del banquillo (entrenador,
+      // delegado, fisio). Esas no son de ningun jugador: se marcan y se
+      // dejan fuera de la cuenta. Los nombres salen del propio acta.
+      var tecnicos = Object.keys(eq.ct).map(function(c){ return sinT(eq.ct[c]); });
+      function esDelBanquillo(nombre){ return tecnicos.indexOf(sinT(nombre)) >= 0; }
+
       // segunda amarilla = expulsion
       var vistas = {};
       eq.tarjetas.forEach(function(t){
+        if(esDelBanquillo(t.nombre)){ t.tecnico = true; return; }
         var f = busca(t.dorsal, t.nombre);
         var k = sinT(t.nombre);
         if(t.tipo==='amarilla'){
