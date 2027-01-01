@@ -54,13 +54,23 @@
     return 'gol';
   }
 
-  // "M. CERVERA" y "CERVERA MURILLO, MARIO" son el mismo: comparten apellido
+  // Los apellidos de un nombre, que es lo unico por lo que vale comparar.
+  // En el acta vienen "APELLIDOS, NOMBRE" (lo de delante de la coma) y en
+  // la cronologia de la FFCV "M. Cervera" (lo de detras de la inicial).
+  function apellidosDe(s){
+    var t = sinT(s), i = t.indexOf(',');
+    if(i >= 0) t = t.slice(0, i);
+    else       t = t.replace(/\b[A-ZÑ]\.\s*/g, ' ');
+    return t.replace(/[^A-ZÑ ]/g,' ').split(/\s+/).filter(function(w){ return w.length>=3; });
+  }
+  // "M. CERVERA" y "CERVERA MURILLO, MARIO" son el mismo: comparten apellido.
+  // Por el NOMBRE no se compara nunca: dos Oscar distintos no son el mismo,
+  // y por ahi se le colgo a un jugador la tarjeta que vio un delegado.
   function mismoJugador(a, b){
     var A = sinT(a), B = sinT(b);
     if(!A || !B) return false;
     if(A === B) return true;
-    var pa = A.replace(/[^A-ZÑ ]/g,' ').split(/\s+/).filter(function(w){ return w.length>=3; });
-    var pb = B.replace(/[^A-ZÑ ]/g,' ').split(/\s+/).filter(function(w){ return w.length>=3; });
+    var pa = apellidosDe(a), pb = apellidosDe(b);
     if(!pa.length || !pb.length) return false;
     return pa.some(function(w){ return pb.indexOf(w) >= 0; });
   }
