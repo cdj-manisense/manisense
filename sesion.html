@@ -158,6 +158,9 @@ select option:checked{background:#1B2A6B;color:#fff;}
 }
 .tbot{padding:1px 7px !important;font-size:9px !important;letter-spacing:.5px !important;}
 .tbot[disabled]{opacity:.3;cursor:default;pointer-events:none;}
+.aj-marca{background:rgba(255,149,0,.14);border:1px solid rgba(255,149,0,.45);color:#ff9500;
+  font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;letter-spacing:.6px;
+  padding:2px 8px;border-radius:4px;}
 @media print{ #est-menu{display:none !important;} }
 .att-E{background:#00B050;color:#fff;}
 .att-L{background:#e05252;color:#fff;}
@@ -228,8 +231,9 @@ select option:checked{background:#1B2A6B;color:#fff;}
 .modal-footer{padding:12px 18px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;}
 .mf{display:flex;flex-direction:column;gap:4px;}
 .mf label{font-size:10px;font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:1px;}
-.mf input,.mf select{background:rgba(255,255,255,0.05);border:1px solid var(--border);border-radius:5px;padding:7px 10px;font-size:12px;color:var(--text);font-family:'Barlow',sans-serif;width:100%;}
-.mf input:focus,.mf select:focus{outline:none;border-color:var(--gold);}
+.mf input,.mf select,.mf textarea{background:rgba(255,255,255,0.05);border:1px solid var(--border);border-radius:5px;padding:7px 10px;font-size:12px;color:var(--text);font-family:'Barlow',sans-serif;width:100%;}
+.mf input:focus,.mf select:focus,.mf textarea:focus{outline:none;border-color:var(--gold);}
+.mf textarea{resize:vertical;line-height:1.5;}
 .modal-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
 .task-pick-list{max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius);}
 .task-pick-item{display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid rgba(255,255,255,0.04);cursor:pointer;transition:background .15s;}
@@ -669,6 +673,21 @@ select option:checked{background:#1B2A6B;color:#fff;}
       <div class="task-pick-list" id="tp-lista" style="max-height:52vh;"></div>
     </div>
     <div class="modal-footer"><button class="btn btn-ghost" onclick="cierraSelTarea()">Cancelar</button></div>
+  </div>
+</div>
+
+<div id="aj-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,0.7);display:none;align-items:center;justify-content:center;z-index:135;">
+  <div style="background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius-lg);width:620px;max-width:94vw;max-height:88vh;display:flex;flex-direction:column;">
+    <div class="modal-hdr"><span id="aj-titulo">Ajustar la tarea en esta sesión</span>
+      <button class="btn btn-ghost" style="padding:4px 10px;" onclick="cierraAjuste()">✕</button></div>
+    <div class="modal-body" style="overflow-y:auto;" id="aj-body"></div>
+    <div class="modal-footer" style="display:flex;gap:6px;justify-content:space-between;">
+      <button class="btn btn-ghost" id="aj-original" onclick="ajVuelveAlOriginal()">↺ Volver al original</button>
+      <span style="display:flex;gap:6px;">
+        <button class="btn btn-ghost" onclick="cierraAjuste()">Cancelar</button>
+        <button class="btn btn-gold" onclick="ajGuarda()">Guardar en esta sesión</button>
+      </span>
+    </div>
   </div>
 </div>
 
@@ -1434,7 +1453,8 @@ function makeTaskCard(t){
 function renderSession(s){
   try {
   const c=document.getElementById('sess-content');c.innerHTML='';
-  const taskObjs=s.taskIds.map(id=>tasks.find(t=>t.id===id)).filter(Boolean);
+  const taskObjs=s.taskIds.map(id=>tasks.find(t=>t.id===id)).filter(Boolean)
+                          .map(t=>tareaAjustada(s,t));
 
   // ── Auto-fill objectives desde iP/iS de cada tarea ──
   let objChanged = false;
@@ -1464,10 +1484,13 @@ function renderSession(s){
     lbl.className='task-lbl';
     lbl.style.cssText="display:flex;align-items:center;gap:6px;margin:8px 0 3px;";
     const idx=num-1, ult=(s.taskIds||[]).length-1;
+    const ajustada = !!ajustesDe(s, t.id);
     lbl.innerHTML=`<span style="background:var(--gold);color:#0d1530;font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:800;padding:2px 10px;border-radius:4px;letter-spacing:1px;">TAREA ${num}</span>
+      ${ajustada?`<span class="aj-marca no-print" title="Cambiada sólo para esta sesión; en la librería sigue igual">✎ ajustada aquí</span>`:''}
       <span class="no-print" style="display:flex;gap:4px;align-items:center;">
         <button class="btn btn-ghost tbot" onclick="mueveTarea('${s.id}',${idx},-1)" ${idx===0?'disabled':''} title="Mover antes">←</button>
         <button class="btn btn-ghost tbot" onclick="mueveTarea('${s.id}',${idx},1)" ${idx>=ult?'disabled':''} title="Mover después">→</button>
+        <button class="btn btn-ghost tbot" onclick="abreAjuste('${s.id}','${t.id}')" title="Cambiar el desarrollo, la puntuación, el cuerpo técnico o el material sólo en esta sesión">✎ Ajustar aquí</button>
         <button class="btn btn-ghost tbot" onclick="abreSelTarea('${s.id}',${idx})" title="Cambiar por otra tarea">⇄ Cambiar</button>
         <button class="btn btn-ghost tbot" onclick="quitaTarea('${s.id}',${idx})" title="Quitar de la sesión">✕ Quitar</button>
       </span>`;
@@ -1765,6 +1788,132 @@ function tpDatosDe(s, tid){
     };
   }
 }
+/* ══════════════════════════════════════════════════════════════
+   AJUSTAR UNA TAREA SÓLO PARA ESTA SESIÓN
+   La misma tarea de la librería se usa un día con dos entrenadores y
+   otro con tres, o se le afina el desarrollo para ese entrenamiento.
+   Eso se guarda DENTRO de la sesión (s.ajustes[idTarea]) y la tarea de
+   la librería no se toca: lo que no se ajusta se sigue cogiendo de
+   ella, así que si luego se corrige allí, el cambio llega igual.
+   ══════════════════════════════════════════════════════════════ */
+const AJ_ROLES = [['e','E · Entrenador'],['e2','E2 · Segundo'],
+                  ['pf','PF · Preparador físico'],['ep','EP · Entr. de porteros']];
+const AJ_MATS  = [['goal','Portería'],['mini','Mini'],['cone','Conos'],
+                  ['pole','Picas'],['ball','Balones'],['vest','Petos']];
+let ajSid=null, ajTid=null, ajBorrador=null;
+
+function ajustesDe(s, tid){
+  return (s && s.ajustes && s.ajustes[tid]) ? s.ajustes[tid] : null;
+}
+// La tarea tal y como se ve en esta sesión: la de la librería con los
+// ajustes encima, si los hay.
+function tareaAjustada(s, t){
+  const a = ajustesDe(s, t.id);
+  return a ? Object.assign({}, t, a) : t;
+}
+
+function abreAjuste(sid, tid){
+  const s=sessions.find(x=>x.id===sid); if(!s) return;
+  const base=tasks.find(x=>x.id===tid); if(!base) return;
+  ajSid=sid; ajTid=tid;
+  const v=tareaAjustada(s, base);
+  ajBorrador={
+    desarrollo: v.desarrollo||'',
+    puntuaciones: (v.puntuaciones||[]).filter(Boolean).slice(),
+    roles: Object.assign({}, v.roles||{}),
+    extraRoles: (v.extraRoles||[]).map(r=>({label:r.label||'', value:r.value||''})),
+    materiales: Object.assign({}, v.materiales||{})
+  };
+  document.getElementById('aj-titulo').textContent='Ajustar «'+(base.name||'la tarea')+'» en esta sesión';
+  document.getElementById('aj-original').style.display = ajustesDe(s,tid) ? '' : 'none';
+  ajPinta();
+  document.getElementById('aj-overlay').style.display='flex';
+}
+function cierraAjuste(){
+  document.getElementById('aj-overlay').style.display='none';
+  ajSid=null; ajTid=null; ajBorrador=null;
+}
+function ajPinta(){
+  const d=ajBorrador; if(!d) return;
+  const e=x=>String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  document.getElementById('aj-body').innerHTML =
+     '<div style="font-size:11px;color:var(--text3);line-height:1.5;margin-bottom:10px;">'
+    +'Lo que cambies aquí vale <b>sólo para esta sesión</b>. La tarea de la librería se queda como está.</div>'
+    +'<div class="mf"><label>Desarrollo</label>'
+    +'<textarea id="aj-des" rows="5" style="width:100%;">'+e(d.desarrollo)+'</textarea></div>'
+    +'<div class="mf"><label>Puntuación · un criterio por línea</label>'
+    +'<textarea id="aj-pun" rows="4" style="width:100%;">'+e(d.puntuaciones.join('\n'))+'</textarea></div>'
+    +'<div class="mf"><label>Cuerpo técnico</label>'
+    + AJ_ROLES.map(function(r){
+        return '<div style="display:flex;gap:6px;align-items:center;margin-bottom:5px;">'
+          +'<span style="flex:0 0 150px;font-size:11px;color:var(--text3);">'+r[1]+'</span>'
+          +'<input type="text" style="flex:1;" value="'+e(d.roles[r[0]]||'')+'" '
+          +'oninput="ajBorrador.roles[\''+r[0]+'\']=this.value"/></div>';
+      }).join('')
+    + d.extraRoles.map(function(r,i){
+        return '<div style="display:flex;gap:6px;align-items:center;margin-bottom:5px;">'
+          +'<input type="text" style="flex:0 0 150px;" placeholder="Rol" value="'+e(r.label)+'" '
+          +'oninput="ajBorrador.extraRoles['+i+'].label=this.value"/>'
+          +'<input type="text" style="flex:1;" placeholder="Qué hace" value="'+e(r.value)+'" '
+          +'oninput="ajBorrador.extraRoles['+i+'].value=this.value"/>'
+          +'<button class="btn btn-ghost tbot" onclick="ajQuitaRol('+i+')" title="Quitar este rol">✕</button></div>';
+      }).join('')
+    +'<button class="btn btn-ghost" style="margin-top:2px;" onclick="ajAnadeRol()">+ Añadir rol</button></div>'
+    +'<div class="mf"><label>Material</label><div style="display:flex;flex-wrap:wrap;gap:10px;">'
+    + AJ_MATS.map(function(m){
+        return '<label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--text2);cursor:pointer;">'
+          +'<input type="checkbox"'+(d.materiales[m[0]]?' checked':'')+' '
+          +'onchange="ajBorrador.materiales[\''+m[0]+'\']=this.checked"/>'+m[1]+'</label>';
+      }).join('')
+    +'</div></div>';
+  const ta=document.getElementById('aj-des');
+  if(ta) ta.oninput=function(){ ajBorrador.desarrollo=this.value; };
+  const tp=document.getElementById('aj-pun');
+  if(tp) tp.oninput=function(){ ajBorrador.puntuaciones=this.value.split('\n'); };
+}
+function ajAnadeRol(){ ajBorrador.extraRoles.push({label:'',value:''}); ajPinta(); }
+function ajQuitaRol(i){ ajBorrador.extraRoles.splice(i,1); ajPinta(); }
+
+// Se guarda SÓLO lo que de verdad cambia respecto a la librería: así, lo
+// que no se toca sigue llegando de la tarea original aunque se corrija
+// allí más adelante.
+function ajGuarda(){
+  const s=sessions.find(x=>x.id===ajSid); if(!s){ cierraAjuste(); return; }
+  const base=tasks.find(x=>x.id===ajTid)||{};
+  const d=ajBorrador, cambios={};
+  const igual=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+
+  const pun=d.puntuaciones.map(x=>String(x||'').trim()).filter(Boolean);
+  const rol={}; AJ_ROLES.forEach(r=>{ const v=String(d.roles[r[0]]||'').trim(); if(v) rol[r[0]]=v; });
+  const extra=d.extraRoles.map(r=>({label:String(r.label||'').trim(), value:String(r.value||'').trim()}))
+                          .filter(r=>r.label||r.value);
+  const mat={}; AJ_MATS.forEach(m=>{ if(d.materiales[m[0]]) mat[m[0]]=true; });
+
+  const basePun=(base.puntuaciones||[]).map(x=>String(x||'').trim()).filter(Boolean);
+  const baseRol={}; AJ_ROLES.forEach(r=>{ const v=String((base.roles||{})[r[0]]||'').trim(); if(v) baseRol[r[0]]=v; });
+  const baseExtra=(base.extraRoles||[]).map(r=>({label:String(r.label||'').trim(), value:String(r.value||'').trim()}))
+                                       .filter(r=>r.label||r.value);
+  const baseMat={}; AJ_MATS.forEach(m=>{ if((base.materiales||{})[m[0]]) baseMat[m[0]]=true; });
+
+  if(String(d.desarrollo||'').trim() !== String(base.desarrollo||'').trim()) cambios.desarrollo=d.desarrollo;
+  if(!igual(pun, basePun))     cambios.puntuaciones=pun;
+  if(!igual(rol, baseRol))     cambios.roles=rol;
+  if(!igual(extra, baseExtra)) cambios.extraRoles=extra;
+  if(!igual(mat, baseMat))     cambios.materiales=mat;
+
+  if(!s.ajustes) s.ajustes={};
+  if(Object.keys(cambios).length) s.ajustes[ajTid]=cambios;
+  else delete s.ajustes[ajTid];
+
+  saveSessions(); cierraAjuste(); renderSession(s);
+}
+function ajVuelveAlOriginal(){
+  const s=sessions.find(x=>x.id===ajSid); if(!s){ cierraAjuste(); return; }
+  if(!confirm('¿Dejar la tarea como está en la librería?\nSe pierden los ajustes de esta sesión.')) return;
+  if(s.ajustes) delete s.ajustes[ajTid];
+  saveSessions(); cierraAjuste(); renderSession(s);
+}
+
 function tpElige(tid){
   const s=sessions.find(x=>x.id===tpSid); if(!s){ cierraSelTarea(); return; }
   if(!Array.isArray(s.taskIds)) s.taskIds=[];
@@ -1788,6 +1937,7 @@ function tpLimpia(s, tid){
   if((s.taskIds||[]).indexOf(tid)>=0) return;
   if(s.taskData) delete s.taskData[tid];
   if(s.objectives) delete s.objectives[tid];
+  if(s.ajustes) delete s.ajustes[tid];
 }
 function quitaTarea(sid, idx){
   const s=sessions.find(x=>x.id===sid); if(!s) return;
